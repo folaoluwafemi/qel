@@ -2,54 +2,55 @@
 
 import React from "react";
 import Link from "next/link";
+import { QelMark } from "./LineArt";
 
 export function LandingFooter() {
   return (
-    <footer className="bg-white border-t border-[#e5e5e5] py-14 text-xs text-[#5a5a5c]">
-      <div className="mx-auto max-w-7xl px-6 flex flex-col sm:flex-row items-center justify-between gap-6">
-        {/* Brand info */}
-        <div className="flex items-center space-x-3">
-          <span className="h-2 w-2 rounded-full bg-[#00d4a4] shadow-[0_0_8px_#00d4a4]" />
-          <span className="font-sans text-sm font-semibold text-[#0a0a0a]">Qel</span>
-          <span className="text-[#e5e5e5]">·</span>
-          <span className="text-[#5a5a5c]">Personal Cognitive OS & Sovereign Thinking Partner</span>
+    <footer className="bg-paper border-t border-[#171614]/[0.08] py-12 text-[13px] text-warmInk-muted">
+      <div className="mx-auto max-w-6xl px-6">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+          <div className="flex items-center gap-3">
+            <QelMark className="h-5 w-5 text-warmInk" />
+            <span className="font-sans font-semibold text-warmInk">Qel</span>
+            <span className="text-[#171614]/20">/</span>
+            <span>Personal Cognitive OS &amp; Sovereign Thinking Partner</span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-6">
+            <Link href="/app" className="hover:text-warmInk transition-colors">
+              Web App
+            </Link>
+            <a
+              href="https://og-auth.folabuilds.workers.dev"
+              target="_blank"
+              rel="noreferrer"
+              className="hover:text-warmInk transition-colors"
+            >
+              OG Auth
+            </a>
+            <a
+              href="https://qel-api.folabuilds.workers.dev/health"
+              target="_blank"
+              rel="noreferrer"
+              className="hover:text-warmInk transition-colors"
+            >
+              API Health
+            </a>
+            <a
+              href="https://github.com"
+              target="_blank"
+              rel="noreferrer"
+              className="hover:text-warmInk transition-colors"
+            >
+              GitHub
+            </a>
+          </div>
         </div>
 
-        {/* Ecosystem Links */}
-        <div className="flex items-center space-x-6 text-[#5a5a5c] font-medium">
-          <Link href="/app" className="hover:text-[#0a0a0a] transition-colors">
-            Web App
-          </Link>
-          <a
-            href="https://og-auth.folabuilds.workers.dev"
-            target="_blank"
-            rel="noreferrer"
-            className="hover:text-[#0a0a0a] transition-colors"
-          >
-            OG Auth
-          </a>
-          <a
-            href="https://qel-api.folabuilds.workers.dev/health"
-            target="_blank"
-            rel="noreferrer"
-            className="hover:text-[#0a0a0a] transition-colors"
-          >
-            API Health
-          </a>
-          <a
-            href="https://github.com"
-            target="_blank"
-            rel="noreferrer"
-            className="hover:text-[#0a0a0a] transition-colors"
-          >
-            GitHub
-          </a>
+        <div className="mt-8 pt-6 border-t border-[#171614]/[0.06] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 font-mono text-[11px] text-warmInk-faint">
+          <p>© {new Date().getFullYear()} Qel · Ogment</p>
+          <p>Remember everything. Organize nothing.</p>
         </div>
-      </div>
-
-      <div className="mx-auto max-w-7xl px-6 mt-8 pt-8 border-t border-[#ededed] flex flex-col sm:flex-row items-center justify-between text-[11px] text-[#888888]">
-        <p>© {new Date().getFullYear()} Qel by Ogment Inc. All rights reserved.</p>
-        <p className="font-mono">Mintlify Design System · Dual Atmospheric Aesthetics</p>
       </div>
     </footer>
   );
