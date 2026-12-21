@@ -1,150 +1,118 @@
 "use client";
 
 import React from "react";
-import { Mic, Eye, Layout, Brain, Sparkles, Terminal, Palette, Zap, ArrowRight } from "@qel/design-system";
+import {
+  AcousticPlateSvg,
+  MemoryGraphSvg,
+  SpatialCanvasSvg,
+  DreamOrbitSvg,
+} from "./LineArt";
+
+const ARCHITECTURE_PLATES = [
+  {
+    code: "MOD 01",
+    title: "Acoustic & Prosody Pipeline",
+    summary:
+      "Ingests years of unconstrained voice memos via Whisper transcription while mapping speech rate, pause density, and late-night vocal fatigue.",
+    specs: "Whisper Large v3 · WPM Telemetry · Pull Quotes",
+    diagram: <AcousticPlateSvg dark className="w-full h-auto" />,
+  },
+  {
+    code: "MOD 02",
+    title: "Hindsight Memory Graph",
+    summary:
+      "Decomposes raw artifacts into sensory atoms, verified entities, and narrative episodes—resolving open epistemic voids asynchronously.",
+    specs: "Go v1 Engine · Hindsight Graph · Precision Weighting",
+    diagram: <MemoryGraphSvg dark className="w-full h-auto" />,
+  },
+  {
+    code: "MOD 03",
+    title: "2D Spatial Thinking Canvas",
+    summary:
+      "Arrange notes, web clips, and visual pins on a freeform spatial surface with directional Bézier edges synced in real time.",
+    specs: "Durable Objects · CRDT Sync · Browser New Tab",
+    diagram: <SpatialCanvasSvg dark className="w-full h-auto" />,
+  },
+  {
+    code: "MOD 04",
+    title: "Overnight Dream Consolidation",
+    summary:
+      "Scheduled background passes synthesize recurring themes across months of captures, surfacing unexpected cross-domain links by morning.",
+    specs: "Scheduled Worker · Emergent Patterns · Zero Noise",
+    diagram: <DreamOrbitSvg dark className="w-full h-auto" />,
+  },
+];
 
 export function FeaturesGrid() {
   return (
-    <section id="omni-capture" className="py-24 border-b border-hairline bg-white">
-      <div className="mx-auto max-w-7xl px-6">
-        {/* Section Header */}
-        <div className="mx-auto max-w-3xl text-center mb-20">
-          <span className="font-mono text-xs uppercase tracking-widest text-mint font-semibold">
-            Product Infrastructure
-          </span>
-          <h2 className="mt-3 font-sans text-3xl sm:text-5xl font-semibold text-ink tracking-[-1px]">
-            Built for high-agency thinking.
-          </h2>
-          <p className="mt-4 text-sm sm:text-base text-ink-steel leading-relaxed">
-            Zero friction on capture. Deep synthesis on retrieval. Spatial arrangement on demand.
+    <section
+      id="architecture"
+      className="bg-graphite text-[#F4F1EA] py-20 md:py-28 border-b border-white/10"
+    >
+      <div className="mx-auto max-w-6xl px-6">
+        {/* Header */}
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-12 border-b border-white/10">
+          <div className="max-w-2xl">
+            <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#9A9CA2]">
+              03 · System Architecture
+            </p>
+            <h2 className="mt-3 font-serif text-[38px] sm:text-[52px] font-normal leading-[1.03] tracking-[-0.02em] text-[#F4F1EA]">
+              Engineered like infrastructure.{" "}
+              <em className="italic text-[#CFCAC0]">Quiet like paper.</em>
+            </h2>
+          </div>
+
+          <p className="max-w-sm text-[14px] leading-relaxed text-[#9A9CA2]">
+            Four decoupled layers handle capture, longitudinal memory, spatial
+            reasoning, and overnight synthesis without getting in your way.
           </p>
         </div>
 
-        {/* 4 Feature Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-6xl mx-auto">
-          {/* Feature 1 */}
-          <div className="rounded-xl border border-hairline bg-surface p-8 text-left hover:border-hairline-strong transition-colors">
-            <div className="flex items-center justify-between mb-6">
-              <span className="h-10 w-10 rounded-xl bg-white border border-hairline flex items-center justify-center text-mint shadow-xs">
-                <Mic className="h-5 w-5" />
-              </span>
-              <span className="font-mono text-[11px] text-ink-stone uppercase tracking-wider font-semibold">
-                Pillar 01
-              </span>
-            </div>
+        {/* Swiss 2x2 hairline grid — crisp technical plates, zero glow */}
+        <div className="grid grid-cols-1 md:grid-cols-2 border-l border-r border-b border-white/10 divide-y md:divide-y-0">
+          {ARCHITECTURE_PLATES.map((plate, index) => {
+            const borderClasses = [
+              index % 2 === 0 ? "md:border-r md:border-white/10" : "",
+              index < 2 ? "md:border-b md:border-white/10" : "",
+            ].join(" ");
 
-            <h3 className="font-sans text-2xl font-semibold text-ink">
-              Sensory Omni-Capture
-            </h3>
+            return (
+              <div
+                key={plate.code}
+                className={`p-7 sm:p-9 flex flex-col justify-between bg-graphite ${borderClasses}`}
+              >
+                <div>
+                  <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.12em] text-[#8E929B]">
+                    <span>{plate.code}</span>
+                    <span className="text-vermilion">●</span>
+                  </div>
 
-            <p className="mt-3 text-sm text-ink-steel leading-relaxed">
-              Backfill 2+ years of unconstrained voice memos using Groq Whisper Large v3 turbo. Scrape Pinterest boards to model your subconscious visual taste, and capture web context with the global shortcut <code className="font-mono text-xs bg-white px-1.5 py-0.5 rounded border border-hairline text-ink">Cmd+Shift+S</code>.
-            </p>
+                  {/* Line-art drafting container */}
+                  <div className="my-6 rounded-lg border border-white/[0.08] bg-[#0D0F14] p-4">
+                    {plate.diagram}
+                  </div>
 
-            <div className="mt-6 pt-6 border-t border-hairline flex items-center space-x-4 text-xs text-ink-steel font-medium">
-              <span className="flex items-center space-x-1.5">
-                <Sparkles className="h-3.5 w-3.5 text-mint" />
-                <span>Prosody & Fatigue Extraction</span>
-              </span>
-              <span className="flex items-center space-x-1.5">
-                <Palette className="h-3.5 w-3.5 text-brand-tag" />
-                <span>4-Color Hex Extraction</span>
-              </span>
-            </div>
-          </div>
+                  <h3 className="font-sans text-[19px] font-medium tracking-[-0.015em] text-[#F4F1EA]">
+                    {plate.title}
+                  </h3>
 
-          {/* Feature 2 */}
-          <div className="rounded-xl border border-hairline bg-surface p-8 text-left hover:border-hairline-strong transition-colors">
-            <div className="flex items-center justify-between mb-6">
-              <span className="h-10 w-10 rounded-xl bg-white border border-hairline flex items-center justify-center text-brand-tag shadow-xs">
-                <Eye className="h-5 w-5" />
-              </span>
-              <span className="font-mono text-[11px] text-ink-stone uppercase tracking-wider font-semibold">
-                Pillar 02
-              </span>
-            </div>
+                  <p className="mt-2.5 text-[14px] leading-[1.65] text-[#A2A5AC]">
+                    {plate.summary}
+                  </p>
+                </div>
 
-            <h3 className="font-sans text-2xl font-semibold text-ink">
-              Pure Visual Stream (mymind Ethos)
-            </h3>
+                <p className="mt-6 pt-4 border-t border-white/[0.08] font-mono text-[10px] uppercase tracking-[0.1em] text-[#7D8088]">
+                  {plate.specs}
+                </p>
+              </div>
+            );
+          })}
+        </div>
 
-            <p className="mt-3 text-sm text-ink-steel leading-relaxed">
-              No folders, no directories, zero filing guilt. An infinite, serene visual stream of raw waveforms, image pins, distraction-free reading articles, and thoughts. Filter by color palette, search by screenshot OCR, and enjoy gentle serendipity sparks.
-            </p>
-
-            <div className="mt-6 pt-6 border-t border-hairline flex items-center space-x-4 text-xs text-ink-steel font-medium">
-              <span className="flex items-center space-x-1.5">
-                <Sparkles className="h-3.5 w-3.5 text-mint" />
-                <span>Color Palette Search</span>
-              </span>
-              <span className="flex items-center space-x-1.5">
-                <Sparkles className="h-3.5 w-3.5 text-mint" />
-                <span>Zero Filing Anxiety</span>
-              </span>
-            </div>
-          </div>
-
-          {/* Feature 3 */}
-          <div id="canvas" className="rounded-xl border border-hairline bg-surface p-8 text-left hover:border-hairline-strong transition-colors">
-            <div className="flex items-center justify-between mb-6">
-              <span className="h-10 w-10 rounded-xl bg-white border border-hairline flex items-center justify-center text-mint shadow-xs">
-                <Layout className="h-5 w-5" />
-              </span>
-              <span className="font-mono text-[11px] text-ink-stone uppercase tracking-wider font-semibold">
-                Pillar 03
-              </span>
-            </div>
-
-            <h3 className="font-sans text-2xl font-semibold text-ink">
-              2D Infinite Thinking Canvas
-            </h3>
-
-            <p className="mt-3 text-sm text-ink-steel leading-relaxed">
-              A hybrid of Milanote and Excalidraw built directly into your browser's New Tab page. Freeform spatial arrangement of thoughts, links, and visual pins with directional Bézier arrow connectors (<code className="font-mono text-xs bg-white px-1.5 py-0.5 rounded border border-hairline text-ink">lead_up_to</code>, <code className="font-mono text-xs bg-white px-1.5 py-0.5 rounded border border-hairline text-ink">reinforces</code>).
-            </p>
-
-            <div className="mt-6 pt-6 border-t border-hairline flex items-center space-x-4 text-xs text-ink-steel font-medium">
-              <span className="flex items-center space-x-1.5">
-                <Sparkles className="h-3.5 w-3.5 text-mint" />
-                <span>Cloudflare Durable Objects</span>
-              </span>
-              <span className="flex items-center space-x-1.5">
-                <Sparkles className="h-3.5 w-3.5 text-mint" />
-                <span>Clean, Zero Dummy State</span>
-              </span>
-            </div>
-          </div>
-
-          {/* Feature 4 */}
-          <div id="thinking-partner" className="rounded-xl border border-hairline bg-surface p-8 text-left hover:border-hairline-strong transition-colors">
-            <div className="flex items-center justify-between mb-6">
-              <span className="h-10 w-10 rounded-xl bg-white border border-hairline flex items-center justify-center text-primary shadow-xs">
-                <Brain className="h-5 w-5" />
-              </span>
-              <span className="font-mono text-[11px] text-ink-stone uppercase tracking-wider font-semibold">
-                Pillar 04
-              </span>
-            </div>
-
-            <h3 className="font-sans text-2xl font-semibold text-ink">
-              The Sovereign Thinking Partner
-            </h3>
-
-            <p className="mt-3 text-sm text-ink-steel leading-relaxed">
-              A peer-level sparring AI with zero corporate pleasantries. Distinguishes verified facts from humble inferences, quietly connects future notes to old unanswered questions, and features the <strong>Dynamic Idea Matcher</strong> to pair your 17+ backlog ideas with your active energy state.
-            </p>
-
-            <div className="mt-6 pt-6 border-t border-hairline flex items-center space-x-4 text-xs text-ink-steel font-medium">
-              <span className="flex items-center space-x-1.5">
-                <Zap className="h-3.5 w-3.5 text-mint" />
-                <span>Dynamic Idea Triage</span>
-              </span>
-              <span className="flex items-center space-x-1.5">
-                <Sparkles className="h-3.5 w-3.5 text-mint" />
-                <span>Silent Open Loop Resolution</span>
-              </span>
-            </div>
-          </div>
+        {/* Bottom technical colophon strip */}
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-4 font-mono text-[11px] text-[#8E929B]">
+          <span>STACK · GO V1 + POSTGRES + CLOUDFLARE EDGE + R2</span>
+          <span>OWNERSHIP · FULL EXPORT · PRIVATE BY DEFAULT</span>
         </div>
       </div>
     </section>
