@@ -2,143 +2,150 @@
 
 import React from "react";
 import Link from "next/link";
-import { ArrowRight, Sparkles, Mic, Move, Brain, Terminal, Check } from "@qel/design-system";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
+
+const EXTRACTED_SWATCHES = ["#E7E1D6", "#C2B6A4", "#B8643E", "#2A2622"];
 
 export function HeroSection() {
   return (
-    <section className="relative overflow-hidden pt-16 pb-24 md:pt-24 md:pb-32 border-b border-hairline bg-gradient-to-b from-[#87a8c8]/25 via-[#f5e9d8]/30 to-white">
-      <div className="mx-auto max-w-7xl px-6 text-center">
-        {/* Mintlify Badge Pill */}
-        <div className="inline-flex items-center space-x-2 rounded-full border border-hairline bg-white/80 px-4 py-1.5 text-xs backdrop-blur-md mb-8 shadow-xs">
-          <span className="h-2 w-2 rounded-full bg-mint shadow-mint-glow animate-pulse" />
-          <span className="font-sans font-medium text-ink">Qel Cognitive OS</span>
-          <span className="text-hairline">·</span>
-          <span className="font-mono text-ink-steel text-[11px]">Mintlify Architecture</span>
+    <section className="relative bg-paper pt-8 pb-20 md:pt-12 md:pb-28 border-b border-[#171614]/[0.08]">
+      <div className="mx-auto max-w-6xl px-6">
+        {/* Top technical index bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-6 mb-10 md:mb-14 border-b border-[#171614]/[0.08] font-mono text-[11px] uppercase tracking-[0.12em] text-warmInk-muted">
+          <span className="flex items-center gap-2">
+            <span className="inline-block h-1.5 w-1.5 rounded-full bg-vermilion" />
+            <span>Index 00 — Personal Cognitive OS</span>
+          </span>
+          <span className="hidden sm:inline">
+            Sovereign Memory · Zero Folders · Active Sparring
+          </span>
         </div>
 
-        {/* Hero Title - Inter 72px 600 -2px tracking */}
-        <h1 className="mx-auto max-w-5xl font-sans text-4xl sm:text-6xl md:text-[72px] font-semibold tracking-[-2px] text-ink leading-[1.05]">
-          The Intelligent Knowledge Platform <br />
-          <span className="text-mint">for Sovereign Minds.</span>
-        </h1>
+        {/* 12-column asymmetric editorial split */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-start">
+          {/* Left column: Editorial serif display & intent */}
+          <div className="lg:col-span-7 flex flex-col justify-between lg:pt-4">
+            <div>
+              <h1 className="font-serif text-[52px] sm:text-[68px] lg:text-[80px] font-normal leading-[0.96] tracking-[-0.025em] text-warmInk">
+                Your mind,
+                <br />
+                without the{" "}
+                <em className="italic text-warmInk">filing tax.</em>
+              </h1>
 
-        {/* Subtitle - Inter 18px 400 */}
-        <p className="mx-auto mt-6 max-w-2xl font-sans text-base sm:text-lg text-ink-steel leading-relaxed font-normal">
-          Capture raw thought across 2-year voice archives, visual taste, and web clippings.
-          Eliminate the <strong className="text-ink font-medium">Planning Tax</strong> with an authentic thinking partner that turns latent epiphanies into reality.
-        </p>
+              <p className="mt-7 max-w-xl text-[16px] sm:text-[17px] leading-[1.6] text-warmInk-body font-normal">
+                Qel is a sovereign memory layer and thinking partner. Pour in
+                2am voice memos, visual references, links, and half-formed
+                notes—it connects the longitudinal story of your thinking and
+                helps you act on what matters.
+              </p>
 
-        {/* Mintlify Signature Button Pairing */}
-        <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-3.5">
-          <Link
-            href="/app"
-            className="flex w-full sm:w-auto items-center justify-center space-x-2 rounded-full bg-primary px-7 py-3.5 text-sm font-medium text-white hover:bg-ink-charcoal shadow-sm active:scale-98 transition-all"
-          >
-            <span>Get Started Free</span>
-            <ArrowRight className="h-4 w-4 text-mint" />
-          </Link>
+              {/* Action pair */}
+              <div className="mt-9 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                <Link
+                  href="/app"
+                  className="inline-flex items-center justify-center gap-2 rounded-full bg-warmInk px-6 py-3.5 text-[14px] font-medium text-paper hover:bg-[#2C2A26] transition-colors"
+                >
+                  <span>Start in Qel</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
 
-          <a
-            href="https://og-auth.folabuilds.workers.dev/login"
-            className="flex w-full sm:w-auto items-center justify-center space-x-2 rounded-full bg-mint px-7 py-3.5 text-sm font-medium text-primary hover:bg-mint-deep shadow-mint-glow active:scale-98 transition-all"
-          >
-            <Sparkles className="h-4 w-4 text-primary" />
-            <span>Sign In with OG Auth</span>
-          </a>
-        </div>
-
-        {/* Hero Product Mockup - 3-Column Developer Layout */}
-        <div className="mt-16 md:mt-24 mx-auto max-w-5xl rounded-xl border border-hairline bg-white shadow-hero-card overflow-hidden text-left">
-          {/* Mockup Header Bar */}
-          <div className="border-b border-hairline bg-surface px-4 py-3 flex items-center justify-between">
-            <div className="flex items-center space-x-2">
-              <span className="h-3 w-3 rounded-full bg-red-400" />
-              <span className="h-3 w-3 rounded-full bg-yellow-400" />
-              <span className="h-3 w-3 rounded-full bg-green-400" />
-              <span className="ml-3 font-mono text-xs text-ink-steel">qel.app/workspace/sovereign-space</span>
+                <a
+                  href="https://og-auth.folabuilds.workers.dev/login"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center justify-center gap-2 rounded-full border border-[#171614]/15 bg-paper-elevated px-6 py-3.5 text-[14px] font-medium text-warmInk hover:border-[#171614]/35 transition-colors"
+                >
+                  <span>Sign in with OG Auth</span>
+                  <ArrowUpRight className="h-3.5 w-3.5 text-warmInk-muted" />
+                </a>
+              </div>
             </div>
-            <div className="flex items-center space-x-2 text-xs">
-              <span className="inline-flex items-center space-x-1 rounded-full bg-mint/15 px-2 py-0.5 font-mono text-[10px] text-mint font-medium">
-                <span>●</span>
-                <span>Active Inference</span>
-              </span>
+
+            {/* Quiet 3-column architectural spec strip */}
+            <div className="mt-14 lg:mt-20 pt-7 border-t border-[#171614]/[0.08] grid grid-cols-1 sm:grid-cols-3 gap-6">
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-warmInk-faint">
+                  01 · Acoustic
+                </p>
+                <p className="mt-1.5 text-[13px] font-medium text-warmInk">
+                  Voice &amp; prosody archive
+                </p>
+                <p className="mt-0.5 text-[12px] leading-relaxed text-warmInk-muted">
+                  Verbatim transcripts plus cadence, pause density, and energy.
+                </p>
+              </div>
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-warmInk-faint">
+                  02 · Aesthetic
+                </p>
+                <p className="mt-1.5 text-[13px] font-medium text-warmInk">
+                  Visual taste indexing
+                </p>
+                <p className="mt-0.5 text-[12px] leading-relaxed text-warmInk-muted">
+                  Search saved references by mood, palette, or screenshot OCR.
+                </p>
+              </div>
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-warmInk-faint">
+                  03 · Sovereign
+                </p>
+                <p className="mt-1.5 text-[13px] font-medium text-warmInk">
+                  Zero folder hierarchy
+                </p>
+                <p className="mt-0.5 text-[12px] leading-relaxed text-warmInk-muted">
+                  No manual tagging. Emergent graph built on your own history.
+                </p>
+              </div>
             </div>
           </div>
 
-          {/* 3-Column Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-hairline bg-white">
-            {/* Column 1: Voice Ingestion */}
-            <div className="p-6">
-              <div className="flex items-center justify-between text-xs mb-3">
-                <span className="font-mono uppercase tracking-wider text-[11px] text-mint font-semibold">
-                  Voice Checkpoint
-                </span>
-                <span className="font-mono text-xs text-ink-steel">2:40 AM</span>
+          {/* Right column: Editorial framed plate */}
+          <div className="lg:col-span-5">
+            <div className="relative rounded-xl border border-[#171614]/12 bg-paper-elevated p-3">
+              {/* Top plate registration header */}
+              <div className="flex items-center justify-between px-1.5 pb-2.5 font-mono text-[10px] uppercase tracking-[0.1em] text-warmInk-muted">
+                <span>Plate 01 · Captured Reference</span>
+                <span>02:40 AM</span>
               </div>
-              <h4 className="font-sans text-sm font-medium text-ink leading-snug">
-                "Agency is closing the gap between latent thought and reality."
-              </h4>
-              <div className="my-4 flex items-center space-x-1 h-8 px-2 rounded-md bg-surface border border-hairline">
-                {[30, 60, 45, 90, 75, 40, 65, 80, 50, 95, 70, 40, 85, 60, 30].map((h, i) => (
-                  <span
-                    key={i}
-                    style={{ height: `${h}%` }}
-                    className="flex-1 rounded-full bg-mint"
-                  />
-                ))}
-              </div>
-              <div className="flex flex-wrap gap-1">
-                <span className="rounded bg-surface px-2 py-0.5 font-mono text-[10px] text-ink-steel">#epiphany</span>
-                <span className="rounded bg-mint/10 text-mint px-2 py-0.5 font-mono text-[10px] font-medium">Verified Fact (1.0)</span>
-              </div>
-            </div>
 
-            {/* Column 2: 2D Spatial Canvas */}
-            <div className="p-6 bg-surface-soft">
-              <div className="flex items-center justify-between text-xs mb-3">
-                <span className="font-mono uppercase tracking-wider text-[11px] text-brand-tag font-semibold">
-                  Infinite Canvas
-                </span>
-                <span className="font-mono text-xs text-ink-steel">Spatial Map</span>
-              </div>
-              <div className="rounded-lg border border-hairline bg-white p-3.5 shadow-xs mb-3">
-                <span className="font-mono text-[10px] text-ink-steel block mb-1">NODE A → B</span>
-                <p className="font-sans text-xs text-ink">
-                  Curated Pinterest aesthetics mapped to product architecture.
-                </p>
-                <div className="mt-2 flex h-2 w-full rounded overflow-hidden">
-                  <span className="flex-1 bg-[#111318]" />
-                  <span className="flex-1 bg-[#00d4a4]" />
-                  <span className="flex-1 bg-[#3772cf]" />
-                  <span className="flex-1 bg-[#f55a3c]" />
-                </div>
-              </div>
-              <div className="flex items-center space-x-1 text-xs text-mint">
-                <Check className="h-3.5 w-3.5" />
-                <span className="font-sans text-[11px] text-ink-steel">Bézier arrow link confirmed</span>
-              </div>
-            </div>
+              {/* Curated editorial photo */}
+              <div className="relative aspect-[4/5] w-full overflow-hidden rounded-lg bg-paper-stone">
+                <img
+                  src="/images/editorial-hero.jpg"
+                  alt="Sunlit travertine studio ledge with an open sketchbook, black fine-liner pen, and terracotta cup"
+                  className="h-full w-full object-cover"
+                />
 
-            {/* Column 3: The Thinking Partner (Dark Developer Code Surface) */}
-            <div className="p-6 bg-surface-code text-white">
-              <div className="flex items-center justify-between text-xs mb-3 text-ink-onDarkMuted">
-                <span className="font-mono uppercase tracking-wider text-[11px] text-mint font-semibold flex items-center space-x-1">
-                  <Brain className="h-3.5 w-3.5" />
-                  <span>Thinking Partner</span>
-                </span>
-                <span className="font-mono text-[10px] text-mint">Online</span>
+                {/* Minimal drafting corner ticks (no blur, no glow) */}
+                <div className="pointer-events-none absolute inset-3 border border-white/25 rounded-sm" />
               </div>
-              <div className="space-y-2.5 font-mono text-xs text-ink-onDark leading-relaxed">
-                <p className="text-[#a8a8aa]">
-                  &gt; Evaluating backlog against current energy:
-                </p>
-                <div className="rounded border border-hairline-dark bg-[#141416] p-2.5 text-mint text-[11px]">
-                  <strong>Match:</strong> Minimalist Palette Browser
-                  <span className="block text-[#a8a8aa] mt-0.5">Low friction · Perfect for current energy</span>
+
+              {/* Clean indexed telemetry footer */}
+              <div className="mt-3 pt-3 border-t border-[#171614]/[0.08] px-1.5 flex items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <p className="text-[12px] font-medium text-warmInk truncate">
+                    Studio direction &amp; quiet paper surfaces
+                  </p>
+                  <p className="mt-0.5 font-mono text-[10px] text-warmInk-muted">
+                    LINKED TO 3 VOICE NOTES · Π 1.00
+                  </p>
                 </div>
-                <p className="text-[11px] text-[#888888]">
-                  Open question tracked: <em>"Did client sign the pilot?"</em>
-                </p>
+
+                {/* Extracted 4-color earthy palette */}
+                <div
+                  className="flex items-center gap-1 shrink-0"
+                  aria-label="Extracted color palette"
+                >
+                  {EXTRACTED_SWATCHES.map((hex) => (
+                    <span
+                      key={hex}
+                      title={hex}
+                      className="h-4 w-4 rounded-sm border border-[#171614]/15"
+                      style={{ backgroundColor: hex }}
+                    />
+                  ))}
+                </div>
               </div>
             </div>
           </div>
