@@ -1,0 +1,96 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    container_name: qel-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-qel}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-qel_change_me}
+      POSTGRES_DB: ${POSTGRES_DB:-qel}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-qel} -d ${POSTGRES_DB:-qel}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - qel-net
+
+  hindsight:
+    image: ghcr.io/vectorize-io/hindsight:${HINDSIGHT_VERSION:-latest}
+    container_name: qel-hindsight
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # Security rule: bind strictly to localhost (reach remotely only via Tailscale or SSH tunnel).
+    ports:
+      - "127.0.0.1:${HINDSIGHT_API_PORT:-8888}:8888"
+      - "127.0.0.1:${HINDSIGHT_DASHBOARD_PORT:-9999}:9999"
+    environment:
+      HINDSIGHT_API_DATABASE_URL: postgresql://${POSTGRES_USER:-qel}:${POSTGRES_PASSWORD:-qel_change_me}@postgres:5432/hindsight
+      HINDSIGHT_API_RUN_MIGRATIONS_ON_STARTUP: "true"
+      HINDSIGHT_API_WORKER_ID: "qel-hindsight"
+      HINDSIGHT_API_LLM_PROVIDER: ${HINDSIGHT_API_LLM_PROVIDER:-openai}
+      HINDSIGHT_API_LLM_API_KEY: ${HINDSIGHT_API_LLM_API_KEY:-${LLM_API_KEY:-}}
+      HINDSIGHT_API_LLM_MODEL: ${HINDSIGHT_API_LLM_MODEL:-gpt-4o-mini}
+    networks:
+      - qel-net
+
+  qel-server:
+    build:
+      context: ./apps/server
+      dockerfile: Dockerfile
+    container_name: qel-server
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${QEL_BIND_ADDR:-127.0.0.1:8080}:8080"
+    environment:
+      PORT: "8080"
+      QEL_ENV: ${QEL_ENV:-production}
+      QEL_API_KEY: ${QEL_API_KEY:-}
+      QEL_DEFAULT_USER_ID: ${QEL_DEFAULT_USER_ID:-owner}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-*}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-qel}:${POSTGRES_PASSWORD:-qel_change_me}@postgres:5432/${POSTGRES_DB:-qel}?sslmode=disable
+
+      # Hindsight Memory Bank (internal Docker network)
+      HINDSIGHT_URL: http://hindsight:8888
+      HINDSIGHT_BANK_ID: ${HINDSIGHT_BANK_ID:-qel}
+      HINDSIGHT_TOKEN: ${HINDSIGHT_TOKEN:-}
+
+      # S3-Compatible Vault Storage (Cloudflare R2 now -> Oracle OCI later)
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_REGION: ${S3_REGION:-auto}
+      S3_BUCKET: ${S3_BUCKET:-qel-vault}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      S3_PUBLIC_URL: ${S3_PUBLIC_URL:-}
+      S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-true}
+
+      # Headless AI & Chat Providers
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_CHAT_MODEL: ${LLM_CHAT_MODEL:-gpt-4o-mini}
+      LLM_DREAM_MODEL: ${LLM_DREAM_MODEL:-gpt-4o-mini}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      WHISPER_MODEL: ${WHISPER_MODEL:-whisper-large-v3-turbo}
+
+      # Background Workers
+      INGEST_POLL_INTERVAL: ${INGEST_POLL_INTERVAL:-5s}
+      INGEST_CONCURRENCY: ${INGEST_CONCURRENCY:-3}
+      DREAM_INTERVAL: ${DREAM_INTERVAL:-30m}
+      DREAM_BATCH_SIZE: ${DREAM_BATCH_SIZE:-20}
+    networks:
+      - qel-net
+
+volumes:
+  postgres_data:
+
+networks:
+  qel-net:
+    driver: bridge

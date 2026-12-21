@@ -1,0 +1,9 @@
+# Replace with your domain pointing to your Oracle OCI VM public IP.
+api.qel.yourdomain.com {
+	encode gzip zstd
+
+	reverse_proxy 127.0.0.1:8080 {
+		header_up Host {host}
+		header_up X-Real-IP {remote_host}
+	}
+}

@@ -1,10 +1,22 @@
 ---
-version: alpha
+version: v1
 name: Qel-Design-System
 description: |
-  Qel's design system unites Resend's high-precision developer aesthetic (near-pure inky black canvas, subtle 6–9% atmospheric depth glows, translucent 1px hairline borders, and strict rounded-12px container vocabulary) with Mintlify's iconic editorial elegance (Arizona Flare editorial serif headings). The dark graphite base (#111318 / #000000) is electrified by Qel's signature fiery orange-red accent (#FF4D00 / #ff801f) and soft coral highlights (#FF8360). There is no decorative clutter — just type, visual artifacts, fluid canvases, and atmospheric depth.
+  Qel's v1 design system pairs a serene, warm editorial paper form factor (inspired by Serendpt's ultra-calm low-chrome layout) with Qel's signature identity: Arizona Flare editorial serif headings, Geist/Inter body UI, Geist Mono metadata, and Qel's signature Fiery Orange (#FF4D00) and Soft Coral (#FF8360) accents. Warm cream light mode is the primary daily surface; inky graphite dark mode remains supported as a secondary theme.
 
 colors:
+  # Primary Warm Editorial Light Theme (Default)
+  canvas-warm: "#F7F5F0"        # Warm Cream Paper Canvas (Primary Shell)
+  surface-paper: "#FAF9F5"      # Elevated Card / Input Surface
+  surface-stone: "#EFECE6"      # Recessed Pill / Subtle Container
+  surface-light: "#F7F7F9"      # Neutral Light Fallback
+  ink-warm: "#171614"           # Primary Warm Charcoal Ink
+  body-warm: "rgba(23,22,20,0.82)"
+  mute-warm: "#6E6A63"          # Secondary Metadata / Timestamps
+  hairline-warm: "rgba(23,22,20,0.08)"
+  hairline-warm-strong: "rgba(23,22,20,0.16)"
+
+  # Secondary Inky Graphite Dark Theme
   primary: "#fcfdff"
   primary-on: "#000000"
   ink: "#fcfdff"
@@ -13,26 +25,27 @@ colors:
   mute: "#a1a4a5"
   ash: "#888e90"
   stone: "#464a4d"
-  on-light: "#000000"
-  on-light-mute: "rgba(0,0,51,0.7)"
-  
-  # Canvas & Surfaces
+  on-light: "#171614"
+  on-light-mute: "rgba(23,22,20,0.68)"
+
+  # Dark Canvas & Surfaces
   canvas: "#111318"             # Qel Dark Charcoal / Inky Graphite
   canvas-pure: "#000000"        # Pure Black Canvas
-  surface-card: "#0a0a0c"       # Resend Card Surface
+  surface-card: "#0a0a0c"       # Dark Card Surface
   surface-elevated: "#101012"   # Elevated Modal / Popover Surface
   surface-deep: "#06060a"       # Deep Recessed Area
-  surface-light: "#F7F7F9"      # Qel Airy Light Canvas
-  
-  # Hairlines & Dividers
+
+  # Dark Hairlines & Dividers
   hairline: "rgba(255,255,255,0.06)"
   hairline-strong: "rgba(255,255,255,0.14)"
   divider-soft: "rgba(255,255,255,0.04)"
-  
-  # Brand Accents
-  accent-orange: "#FF4D00"      # Qel Fiery Orange-Red Accent
+
+  # Brand Accents (Canonical across Light & Dark)
+  accent-orange: "#FF4D00"      # Qel Fiery Orange-Red Accent (Primary CTA & Focus)
+  accent-orange-hover: "#E04400"
+  accent-orange-soft: "rgba(255,77,0,0.10)"
   accent-orange-glow: "rgba(255,77,0,0.22)"
-  accent-coral: "#FF8360"       # Qel Soft Coral
+  accent-coral: "#FF8360"       # Qel Soft Coral (Subtle Highlights)
   accent-yellow: "#ffc53d"
   accent-blue: "#3b9eff"
   accent-blue-glow: "rgba(0,117,255,0.34)"

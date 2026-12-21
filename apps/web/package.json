@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:pages": "NEXT_EXPORT=1 next build",
+    "deploy:pages": "pnpm build:pages && wrangler pages deploy out --project-name qel-web --branch main",
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit"

@@ -1,0 +1,185 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/folabuilds/qel/server/internal/chat"
+	"github.com/folabuilds/qel/server/internal/dream"
+	"github.com/folabuilds/qel/server/internal/ingest"
+	"github.com/folabuilds/qel/server/internal/memory"
+	"github.com/folabuilds/qel/server/internal/platform/config"
+	"github.com/folabuilds/qel/server/internal/platform/db"
+	"github.com/folabuilds/qel/server/internal/platform/httpx"
+	"github.com/folabuilds/qel/server/internal/platform/llm"
+	"github.com/folabuilds/qel/server/internal/platform/storage"
+	"github.com/folabuilds/qel/server/internal/vault"
+)
+
+func main() {
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
+
+	cfg, err := config.Load()
+	if err != nil {
+		logger.Error("config_load_failed", "err", err)
+		os.Exit(1)
+	}
+
+	rootCtx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	// 1. PostgreSQL + Embedded Migrations
+	pool, err := db.Connect(rootCtx, cfg.DatabaseURL)
+	if err != nil {
+		logger.Error("postgres_connect_failed", "err", err)
+		os.Exit(1)
+	}
+	defer pool.Close()
+
+	if err := db.Migrate(rootCtx, pool); err != nil {
+		logger.Error("postgres_migrate_failed", "err", err)
+		os.Exit(1)
+	}
+	logger.Info("postgres_ready")
+
+	// 2. S3-Compatible Object Store (Cloudflare R2 now, Oracle OCI later)
+	objectStore, err := storage.NewS3Store(rootCtx, storage.S3Config{
+		Endpoint:      cfg.S3Endpoint,
+		Region:        cfg.S3Region,
+		Bucket:        cfg.S3Bucket,
+		AccessKeyID:   cfg.S3AccessKeyID,
+		SecretKey:     cfg.S3SecretKey,
+		PublicBaseURL: cfg.S3PublicBaseURL,
+		ForcePath:     cfg.S3ForcePath,
+	})
+	if err != nil {
+		logger.Error("s3_init_failed", "err", err)
+		os.Exit(1)
+	}
+
+	// 3. Hindsight Memory Bank + Headless LLM Client
+	bank := memory.NewHindsightClient(cfg.HindsightURL, cfg.HindsightBankID, cfg.HindsightToken)
+	aiClient := llm.NewHTTPClient(llm.Options{
+		BaseURL:      cfg.LLMBaseURL,
+		APIKey:       cfg.LLMAPIKey,
+		ChatModel:    cfg.ChatModel,
+		DreamModel:   cfg.DreamModel,
+		GroqAPIKey:   cfg.GroqAPIKey,
+		WhisperModel: cfg.WhisperModel,
+	})
+
+	// 4. Feature Modules (Vault, Ingest, Dream, Chat)
+	vaultRepo := vault.NewPostgresRepo(pool)
+	vaultSvc := vault.NewService(vaultRepo, objectStore)
+	vaultHandler := vault.NewHandler(vaultSvc, cfg.DefaultUserID)
+
+	extractor := ingest.NewExtractor(objectStore, aiClient)
+	ingestWorker := ingest.NewWorker(vaultRepo, extractor, logger, cfg.IngestPollInterval, cfg.IngestConcurrency)
+	ingestHandler := ingest.NewHandler(vaultSvc, ingestWorker, cfg.DefaultUserID)
+
+	dreamRepo := dream.NewPostgresRepo(pool)
+	dreamSvc := dream.NewService(dreamRepo, vaultRepo, bank, aiClient, cfg.DreamBatchSize, logger)
+	dreamScheduler := dream.NewScheduler(dreamSvc, cfg.DefaultUserID, cfg.DreamInterval, logger)
+	dreamHandler := dream.NewHandler(dreamSvc, cfg.DefaultUserID)
+
+	chatRepo := chat.NewPostgresRepo(pool)
+	chatSvc := chat.NewService(chatRepo, vaultRepo, bank, aiClient, logger)
+	chatHandler := chat.NewHandler(chatSvc, cfg.DefaultUserID)
+
+	// 5. HTTP Routes
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
+		hindsightOK := bank.Health(r.Context()) == nil
+		httpx.WriteJSON(w, http.StatusOK, map[string]any{
+			"status":           "healthy",
+			"service":          "qel-server",
+			"s3_configured":    objectStore.Enabled(),
+			"hindsight_online": hindsightOK,
+			"mcp_endpoint":     bank.MCPEndpoint(),
+			"timestamp":        time.Now().UTC().Format(time.RFC3339),
+		})
+	})
+
+	// Single-call Dashboard endpoint powering the Serendpt-inspired home view.
+	mux.HandleFunc("GET /api/v1/dashboard", func(w http.ResponseWriter, r *http.Request) {
+		userID := httpx.UserID(r.Context(), cfg.DefaultUserID)
+		convs, _ := chatSvc.ListConversations(r.Context(), userID, 5)
+		objs, _ := vaultSvc.List(r.Context(), vault.ListFilter{UserID: userID, Limit: 12})
+		briefs, _ := dreamSvc.ListBriefs(r.Context(), userID, 5)
+		if convs == nil {
+			convs = []chat.Conversation{}
+		}
+		if objs == nil {
+			objs = []vault.Object{}
+		}
+		if briefs == nil {
+			briefs = []dream.Brief{}
+		}
+		httpx.WriteJSON(w, http.StatusOK, map[string]any{
+			"conversations": convs,
+			"objects":       objs,
+			"briefs":        briefs,
+		})
+	})
+
+	// Direct Hindsight recall/reflect pass-through for power tools and debugging.
+	mux.HandleFunc("POST /api/v1/memory/recall", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Query     string `json:"query"`
+			MaxTokens int    `json:"max_tokens"`
+		}
+		if err := httpx.DecodeJSON(r, &req, 1<<20); err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, "invalid json: "+err.Error())
+			return
+		}
+		items, err := bank.Recall(r.Context(), req.Query, req.MaxTokens)
+		if err != nil {
+			httpx.WriteError(w, http.StatusBadGateway, err.Error())
+			return
+		}
+		if items == nil {
+			items = []memory.RecalledMemory{}
+		}
+		httpx.WriteJSON(w, http.StatusOK, map[string]any{"memories": items})
+	})
+
+	vaultHandler.RegisterRoutes(mux)
+	ingestHandler.RegisterRoutes(mux)
+	dreamHandler.RegisterRoutes(mux)
+	chatHandler.RegisterRoutes(mux)
+
+	// 6. Start Background Workers
+	go ingestWorker.Run(rootCtx)
+	go dreamScheduler.Run(rootCtx)
+
+	// 7. Start HTTP Server with Graceful Shutdown
+	srv := &http.Server{
+		Addr:              ":" + cfg.Port,
+		Handler:           httpx.Chain(mux, logger, cfg.AllowedOrigins, cfg.APIKey, cfg.DefaultUserID),
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+
+	go func() {
+		logger.Info("qel_server_listening",
+			"port", cfg.Port,
+			"hindsight_url", cfg.HindsightURL,
+			"s3_configured", objectStore.Enabled(),
+		)
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			logger.Error("http_server_failed", "err", err)
+			stop()
+		}
+	}()
+
+	<-rootCtx.Done()
+	logger.Info("qel_server_shutting_down")
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	_ = srv.Shutdown(shutdownCtx)
+}
