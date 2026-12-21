@@ -4,15 +4,15 @@
 
 @layer base {
   :root {
-    --background: #111318;
-    --foreground: #fcfdff;
+    --background: #F7F5F0;
+    --foreground: #171614;
   }
 }
 
 body {
   color: var(--foreground);
   background: var(--background);
-  font-family: Geist, Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--font-sans), -apple-system, BlinkMacSystemFont, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
