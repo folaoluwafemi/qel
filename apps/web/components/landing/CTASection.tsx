@@ -1,53 +1,66 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight } from "lucide-react";
-import { ColophonCompassSvg } from "./LineArt";
+import { ArrowRight } from "lucide-react";
 
 export function CTASection() {
+  const [spot, setSpot] = useState({ x: 50, y: 50 });
+
+  const handleMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    setSpot({
+      x: ((e.clientX - rect.left) / rect.width) * 100,
+      y: ((e.clientY - rect.top) / rect.height) * 100,
+    });
+  };
+
   return (
-    <section className="bg-paper py-20 md:py-28">
-      <div className="mx-auto max-w-6xl px-6">
-        <div className="relative overflow-hidden rounded-2xl border border-[#171614]/15 bg-paper-elevated px-8 py-14 sm:px-14 sm:py-20">
-          {/* Quiet geometric line-art watermark (zero glow) */}
-          <div className="pointer-events-none hidden md:block absolute -right-12 top-1/2 -translate-y-1/2 w-[340px] text-warmInk">
-            <ColophonCompassSvg className="w-full h-auto" />
-          </div>
+    <section className="min-h-[calc(100dvh-var(--nav-h))] flex items-center bg-paper py-16 border-t border-[#151412]/[0.06]">
+      <div className="mx-auto w-full max-w-5xl px-5 sm:px-6">
+        <div
+          onMouseMove={handleMove}
+          onMouseLeave={() => setSpot({ x: 50, y: 50 })}
+          className="metallic-dark-shell relative overflow-hidden rounded-[28px] px-7 py-16 sm:px-14 sm:py-24 text-center"
+        >
+          {/* Live pointer-tracking brushed-metal specular glint */}
+          <div
+            className="pointer-events-none absolute inset-0 transition-opacity duration-300"
+            style={{
+              background: `radial-gradient(460px circle at ${spot.x}% ${spot.y}%, rgba(255,255,255,0.12), rgba(255,92,36,0.08) 38%, transparent 70%)`,
+            }}
+          />
 
-          <div className="relative max-w-xl">
-            <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-warmInk-muted flex items-center gap-2">
-              <span className="h-1.5 w-1.5 rounded-full bg-vermilion" />
-              <span>Begin</span>
-            </p>
+          <div className="relative z-10">
+            <div className="inline-flex items-center gap-1.5 mb-5">
+              <span className="h-2.5 w-2.5 rounded-full bg-vermilion" />
+              <span className="h-2.5 w-2.5 rounded-full bg-amberGold" />
+              <span className="h-2.5 w-2.5 rounded-full bg-sage" />
+              <span className="h-2.5 w-2.5 rounded-full bg-cobalt" />
+              <span className="h-2.5 w-2.5 rounded-full bg-iris" />
+            </div>
 
-            <h2 className="mt-4 font-serif text-[40px] sm:text-[56px] font-normal leading-[1.02] tracking-[-0.025em] text-warmInk">
-              Close the distance between thought and action.
+            <h2 className="mx-auto max-w-xl font-serif text-[42px] sm:text-[64px] font-normal leading-[1.0] tracking-[-0.025em] text-white">
+              An AI that actually{" "}
+              <em className="italic text-[#E8E2D8]">knows you.</em>
             </h2>
 
-            <p className="mt-5 text-[15px] sm:text-[16px] leading-[1.65] text-warmInk-body">
-              Start with an empty, calm stream. Drop your first voice note,
-              saved reference, or half-formed idea—and let Qel build a memory
-              that is unmistakably yours.
-            </p>
-
-            <div className="mt-8 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
               <Link
                 href="/app"
-                className="inline-flex items-center justify-center gap-2 rounded-full bg-warmInk px-7 py-3.5 text-[14px] font-medium text-paper hover:bg-[#2C2A26] transition-colors"
+                className="group inline-flex items-center gap-2 rounded-full bg-paper px-8 py-3.5 text-[14px] font-semibold text-warmInk hover:bg-white transition-all active:scale-[0.97]"
               >
-                <span>Open Qel</span>
-                <ArrowRight className="h-4 w-4" />
+                <span>Try Qel</span>
+                <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
               </Link>
 
               <a
                 href="https://og-auth.folabuilds.workers.dev/login"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center justify-center gap-2 rounded-full border border-[#171614]/15 bg-paper px-6 py-3.5 text-[14px] font-medium text-warmInk hover:border-[#171614]/35 transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/[0.06] px-6 py-3.5 text-[14px] font-medium text-white hover:bg-white/[0.14] transition-all active:scale-[0.97]"
               >
-                <span>Sign in with OG Auth</span>
-                <ArrowUpRight className="h-3.5 w-3.5 text-warmInk-muted" />
+                <span>Sign in</span>
               </a>
             </div>
           </div>
