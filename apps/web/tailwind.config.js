@@ -11,30 +11,47 @@ module.exports = {
     extend: {
       fontFamily: {
         serif: ["var(--font-serif)", "Georgia", "Times New Roman", "serif"],
-        sans: ["var(--font-sans)", "Inter", "-apple-system", "BlinkMacSystemFont", "sans-serif"],
+        sans: ["var(--font-sans)", "-apple-system", "BlinkMacSystemFont", "sans-serif"],
         mono: ["var(--font-mono)", "SF Mono", "Menlo", "Consolas", "monospace"],
       },
       colors: {
         paper: {
           DEFAULT: "#F7F5F0",
-          elevated: "#FAF9F5",
-          stone: "#EFECE6",
+          elevated: "#FCFBF8",
+          stone: "#EDE9E0",
         },
         graphite: {
-          DEFAULT: "#111318",
-          elevated: "#181B22",
-          border: "rgba(255, 255, 255, 0.10)",
+          DEFAULT: "#101217",
+          elevated: "#181B23",
+          surface: "#14171E",
         },
         vermilion: {
           DEFAULT: "#FF4D00",
           hover: "#E04400",
           coral: "#FF8360",
         },
+        sage: {
+          DEFAULT: "#84A564",
+          deep: "#69874D",
+          soft: "#EBF1E4",
+        },
+        cobalt: {
+          DEFAULT: "#3B82F6",
+          soft: "#EBF3FF",
+        },
+        amberGold: {
+          DEFAULT: "#E8A828",
+          soft: "#FDF5E2",
+        },
+        iris: {
+          DEFAULT: "#7C5CFF",
+          soft: "#F1EEFF",
+        },
         warmInk: {
-          DEFAULT: "#171614",
+          DEFAULT: "#151412",
           body: "#3F3C37",
-          muted: "#6E6A63",
-          faint: "#9A958C",
+          muted: "#6D6962",
+          faint: "#97928A",
         },
       },
     },
