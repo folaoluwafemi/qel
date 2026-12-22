@@ -116,7 +116,7 @@ export function HeroSection() {
   };
 
   return (
-    <section className="relative overflow-hidden bg-paper min-h-[calc(100dvh-var(--nav-h))] flex flex-col justify-center py-6 sm:py-8">
+    <section className="relative overflow-hidden bg-paper min-h-[calc(100dvh-var(--nav-h))] flex flex-col justify-center py-4 sm:py-8">
       {/* Background-only sweeping translucent cobalt marker scribble */}
       <MarkerSweepBg
         variant="hero"
@@ -125,15 +125,15 @@ export function HeroSection() {
         className="absolute inset-0 h-full w-full"
       />
 
-      <div className="relative z-10 mx-auto w-full max-w-5xl px-5 sm:px-6 flex flex-col items-center">
+      <div className="relative z-10 mx-auto w-full max-w-5xl px-4 sm:px-6 flex flex-col items-center">
         <div className="mx-auto max-w-2xl text-center">
-          <h1 className="font-serif text-[42px] sm:text-[58px] lg:text-[68px] font-normal leading-[0.95] tracking-[-0.025em] text-warmInk">
+          <h1 className="font-serif text-[38px] sm:text-[58px] lg:text-[68px] font-normal leading-[0.95] tracking-[-0.025em] text-warmInk">
             Your mind,{" "}
             <em className="italic font-normal">alive and ready.</em>
           </h1>
 
-          <div className="mt-3.5 sm:mt-4 flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-5">
-            <p className="text-[15px] sm:text-[16px] text-warmInk-muted">
+          <div className="mt-2.5 sm:mt-4 flex flex-col sm:flex-row items-center justify-center gap-2.5 sm:gap-5">
+            <p className="text-[14px] sm:text-[16px] text-warmInk-muted">
               Personal AI that actually knows you.
             </p>
 
@@ -154,16 +154,16 @@ export function HeroSection() {
         </div>
 
         {/* Interactive Hardware Desktop App Window */}
-        <div className="mt-6 sm:mt-8 w-full">
+        <div className="mt-4 sm:mt-8 w-full">
           <DesktopAppFrame url="qel.app" metallic>
             <div className="bg-[#FAF9F6] text-warmInk relative">
-              {/* App Header */}
-              <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-2.5 border-b border-[#151412]/[0.07] bg-white">
-                <div className="flex items-center gap-3">
-                  <span className="font-sans text-[13px] font-bold tracking-tight">
+              {/* App Header — single clean row on mobile and desktop */}
+              <div className="flex items-center justify-between gap-2 px-3 sm:px-5 py-2 sm:py-2.5 border-b border-[#151412]/[0.07] bg-white">
+                <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                  <span className="hidden sm:inline font-sans text-[13px] font-bold tracking-tight">
                     Qel
                   </span>
-                  <div className="flex items-center gap-1 text-[11px] sm:text-[12px]">
+                  <div className="flex items-center gap-0.5 sm:gap-1 text-[11px] sm:text-[12px]">
                     {(["all", "voice", "visuals", "reads"] as FilterTab[]).map(
                       (tab) => {
                         const selected = activeTab === tab && !activeColor;
@@ -175,7 +175,7 @@ export function HeroSection() {
                               setActiveTab(tab);
                               setActiveColor(null);
                             }}
-                            className={`rounded-full px-2.5 py-0.5 capitalize transition-all duration-200 active:scale-95 ${
+                            className={`rounded-full px-2 sm:px-2.5 py-0.5 capitalize transition-all duration-200 active:scale-95 ${
                               selected
                                 ? "bg-[#151412] text-white font-medium shadow-xs"
                                 : "text-[#6D6962] hover:bg-[#F3F1EC] hover:text-warmInk"
@@ -189,7 +189,7 @@ export function HeroSection() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
                   {savedToast && (
                     <span className="animate-pop-in hidden md:inline-flex items-center gap-1 rounded-full bg-sage-soft text-sage-deep px-2.5 py-0.5 text-[11px] font-medium">
                       <Check className="h-3 w-3" />
@@ -209,7 +209,7 @@ export function HeroSection() {
 
                   {/* Interactive Color Filter Dots */}
                   <div
-                    className="flex items-center gap-1.5"
+                    className="flex items-center gap-1 sm:gap-1.5"
                     aria-label="Filter by color"
                   >
                     {COLOR_DOTS.map((c) => {
@@ -222,9 +222,9 @@ export function HeroSection() {
                             setActiveColor(selected ? null : c.id)
                           }
                           title={`Filter by ${c.label}`}
-                          className={`h-3.5 w-3.5 rounded-full transition-all duration-200 hover:scale-125 active:scale-90 ${
+                          className={`h-3 w-3 sm:h-3.5 sm:w-3.5 rounded-full transition-all duration-200 hover:scale-125 active:scale-90 ${
                             selected
-                              ? "ring-2 ring-offset-2 ring-[#151412] scale-110"
+                              ? "ring-2 ring-offset-1 sm:ring-offset-2 ring-[#151412] scale-110"
                               : ""
                           }`}
                           style={{ backgroundColor: c.hex }}
@@ -293,10 +293,10 @@ export function HeroSection() {
                 </div>
               )}
 
-              {/* App Masonry Stream */}
-              <div className="p-3.5 sm:p-4 grid grid-cols-1 sm:grid-cols-12 gap-3 items-stretch">
+              {/* App Masonry Stream — compact 2-col mobile bento, 3-col desktop bento */}
+              <div className="p-2.5 sm:p-4 grid grid-cols-2 sm:grid-cols-12 gap-2.5 sm:gap-3 items-stretch">
                 {/* Col 1: Interactive Soundboard Voice Card + Spring-Animated Note Card */}
-                <div className="sm:col-span-4 flex flex-col gap-3">
+                <div className="col-span-1 sm:col-span-4 flex flex-col gap-2.5 sm:gap-3">
                   <div
                     role="button"
                     tabIndex={0}
@@ -308,20 +308,20 @@ export function HeroSection() {
                       }
                     }}
                     onMouseLeave={() => setHoveredBar(null)}
-                    className={`cursor-pointer select-none rounded-xl bg-sage text-white p-3.5 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md active:scale-[0.985] ${
+                    className={`cursor-pointer select-none rounded-xl bg-sage text-white p-3 sm:p-3.5 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md active:scale-[0.985] ${
                       isHighlighted("voice", "sage")
                         ? "opacity-100 scale-100"
                         : "opacity-25 scale-[0.97]"
                     }`}
                   >
-                    <div className="flex items-center justify-between text-[11px] text-white/90">
-                      <span className="inline-flex items-center gap-1.5 font-medium">
+                    <div className="flex items-center justify-between text-[10.5px] sm:text-[11px] text-white/90">
+                      <span className="inline-flex items-center gap-1 sm:gap-1.5 font-medium">
                         {isPlayingVoice ? (
                           <Pause className="h-3 w-3" />
                         ) : (
                           <Play className="h-3 w-3 fill-white" />
                         )}
-                        <span>{isPlayingVoice ? "Playing" : "Voice note"}</span>
+                        <span>{isPlayingVoice ? "Playing" : "Voice"}</span>
                       </span>
                       <span className="font-mono text-[10px]">
                         {formatSec(voiceSeconds)}
@@ -329,7 +329,7 @@ export function HeroSection() {
                     </div>
 
                     {/* Cursor-reactive soundboard waveform */}
-                    <div className="mt-3 flex items-end gap-[2.5px] h-8">
+                    <div className="mt-2.5 sm:mt-3 flex items-end gap-[2px] sm:gap-[2.5px] h-6 sm:h-8">
                       {WAVE_BARS.map((h, i) => {
                         const dist =
                           hoveredBar === null ? 99 : Math.abs(hoveredBar - i);
@@ -354,19 +354,19 @@ export function HeroSection() {
 
                   <div
                     key={notePulseKey}
-                    className={`animate-pop-in rounded-xl bg-[#FDF4DF] border border-amberGold/30 p-3.5 flex-1 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-sm ${
+                    className={`animate-pop-in rounded-xl bg-[#FDF4DF] border border-amberGold/30 p-3 sm:p-3.5 flex-1 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-sm ${
                       isHighlighted("all", "amber")
                         ? "opacity-100 scale-100"
                         : "opacity-25 scale-[0.97]"
                     }`}
                   >
-                    <p className="text-[12.5px] font-medium text-warmInk leading-snug line-clamp-2">
+                    <p className="text-[11.5px] sm:text-[12.5px] font-medium text-warmInk leading-snug line-clamp-2">
                       {customNotes[0]}
                     </p>
-                    <div className="mt-2 flex items-center justify-between text-[10.5px] text-[#8E6107]">
+                    <div className="mt-1.5 sm:mt-2 flex items-center justify-between text-[10px] sm:text-[10.5px] text-[#8E6107]">
                       <span>
                         {customNotes.length > 1
-                          ? `Saved · ${customNotes.length} notes`
+                          ? `Saved · ${customNotes.length}`
                           : "Note · 4 items"}
                       </span>
                       <span className="h-1.5 w-1.5 rounded-full bg-amberGold" />
@@ -376,13 +376,13 @@ export function HeroSection() {
 
                 {/* Col 2: Tactile Visual Photo Pin */}
                 <div
-                  className={`sm:col-span-4 rounded-xl bg-white border border-[#151412]/[0.08] p-2 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md ${
+                  className={`col-span-1 sm:col-span-4 rounded-xl bg-white border border-[#151412]/[0.08] p-1.5 sm:p-2 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md ${
                     isHighlighted("visuals", "vermilion")
                       ? "opacity-100 scale-100"
                       : "opacity-25 scale-[0.97]"
                   }`}
                 >
-                  <div className="h-40 sm:h-full min-h-[168px] max-h-[210px] overflow-hidden rounded-lg group">
+                  <div className="h-full min-h-[152px] sm:min-h-[168px] max-h-[210px] overflow-hidden rounded-lg group">
                     <img
                       src="/images/editorial-hero.jpg"
                       alt="Saved sketchbook and sunlit desk"
@@ -392,24 +392,24 @@ export function HeroSection() {
                 </div>
 
                 {/* Col 3: Read + Click-to-Copy Swatch Pin + Interactive Ask Button */}
-                <div className="sm:col-span-4 flex flex-col justify-between gap-3">
+                <div className="col-span-2 sm:col-span-4 grid grid-cols-2 sm:flex sm:flex-col justify-between gap-2.5 sm:gap-3">
                   <div
-                    className={`rounded-xl bg-[#EAF2FF] border border-cobalt/20 p-3 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-sm ${
+                    className={`rounded-xl bg-[#EAF2FF] border border-cobalt/20 p-2.5 sm:p-3 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-sm ${
                       isHighlighted("reads", "cobalt")
                         ? "opacity-100 scale-100"
                         : "opacity-25 scale-[0.97]"
                     }`}
                   >
-                    <span className="text-[10.5px] font-semibold text-cobalt">
+                    <span className="text-[10px] sm:text-[10.5px] font-semibold text-cobalt">
                       Read · Saved
                     </span>
-                    <p className="mt-0.5 text-[12.5px] font-medium text-warmInk leading-snug">
+                    <p className="mt-0.5 text-[11.5px] sm:text-[12.5px] font-medium text-warmInk leading-snug">
                       Good design is unobtrusive
                     </p>
                   </div>
 
                   <div
-                    className={`rounded-xl bg-white border border-[#151412]/[0.08] p-2 flex items-center justify-between gap-2 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-sm ${
+                    className={`hidden sm:flex rounded-xl bg-white border border-[#151412]/[0.08] p-2 items-center justify-between gap-2 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-sm ${
                       isHighlighted("visuals", "vermilion")
                         ? "opacity-100 scale-100"
                         : "opacity-25 scale-[0.97]"
@@ -445,9 +445,9 @@ export function HeroSection() {
                   <button
                     type="button"
                     onClick={() => setShowAskBar((v) => !v)}
-                    className="group rounded-xl bg-[#15171E] hover:bg-[#1E222D] text-white px-3.5 py-2.5 flex items-center justify-between transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98]"
+                    className="group rounded-xl bg-[#15171E] hover:bg-[#1E222D] text-white px-3 sm:px-3.5 py-2.5 flex items-center justify-between transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98]"
                   >
-                    <span className="inline-flex items-center gap-2 text-[12px] font-medium">
+                    <span className="inline-flex items-center gap-1.5 sm:gap-2 text-[11.5px] sm:text-[12px] font-medium">
                       <Sparkles className="h-3.5 w-3.5 text-vermilion-coral transition-transform duration-300 group-hover:rotate-12" />
                       <span>Ask Qel</span>
                     </span>
@@ -461,7 +461,7 @@ export function HeroSection() {
               {/* Functional Quick-Capture Input Bar */}
               <form
                 onSubmit={handleAddNote}
-                className="px-4 pb-3.5 pt-0.5 flex justify-center"
+                className="px-3 sm:px-4 pb-3 sm:pb-3.5 pt-0.5 flex justify-center"
               >
                 <div className="w-full max-w-md rounded-full bg-white border border-[#151412]/12 focus-within:border-[#151412]/40 focus-within:shadow-md pl-4 pr-1.5 py-1 flex items-center justify-between shadow-sm transition-all">
                   <input
