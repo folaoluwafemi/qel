@@ -22,11 +22,12 @@ export default function LandingPage() {
         {/* Frame 3: Scroll-Hijacked Sticky Showcase (Capture -> Listen -> Ask -> Taste) */}
         <ScrollShowcaseSection />
 
-        {/* Frame 4: Single-screen Closing CTA */}
-        <CTASection />
+        {/* Frame 4: Balanced Single-Screen Closing CTA + Minimalist Footer */}
+        <div className="min-h-[calc(100dvh-var(--nav-h))] flex flex-col justify-between bg-paper">
+          <CTASection />
+          <LandingFooter />
+        </div>
       </main>
-      {/* Monumental Fancy Brushed-Metallic Footer */}
-      <LandingFooter />
     </div>
   );
 }

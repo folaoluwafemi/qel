@@ -16,12 +16,12 @@ export function CTASection() {
   };
 
   return (
-    <section className="min-h-[calc(100dvh-var(--nav-h))] flex items-center bg-paper py-16 border-t border-[#151412]/[0.06]">
-      <div className="mx-auto w-full max-w-5xl px-5 sm:px-6">
+    <section className="flex-1 flex items-center bg-paper py-10 sm:py-16 border-t border-[#151412]/[0.06]">
+      <div className="mx-auto w-full max-w-5xl px-4 sm:px-6">
         <div
           onMouseMove={handleMove}
           onMouseLeave={() => setSpot({ x: 50, y: 50 })}
-          className="metallic-dark-shell relative overflow-hidden rounded-[28px] px-7 py-16 sm:px-14 sm:py-24 text-center"
+          className="metallic-dark-shell relative overflow-hidden rounded-[24px] sm:rounded-[28px] px-6 py-12 sm:px-14 sm:py-20 text-center"
         >
           {/* Live pointer-tracking brushed-metal specular glint */}
           <div
