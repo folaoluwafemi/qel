@@ -686,19 +686,25 @@ export function ScrollShowcaseSection() {
             </div>
           </div>
 
-          {/* CHAPTER 3: Pure Photography Triptych with tactile hover focus + copyable swatches */}
+          {/* CHAPTER 3: Pure Photography Triptych — 1-wide + 2-up editorial grid on mobile, 3-col triptych on desktop */}
           <div
-            className={`absolute inset-x-5 sm:inset-x-6 transition-all duration-500 ease-out ${
+            className={`absolute inset-x-4 sm:inset-x-6 transition-all duration-500 ease-out ${
               activeIndex === 3
                 ? "opacity-100 translate-y-0 pointer-events-auto"
                 : "opacity-0 translate-y-6 pointer-events-none"
             }`}
           >
             <div className="w-full">
-              <div className="grid grid-cols-3 gap-3 sm:gap-5">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-5">
                 {TRIPTYCH_PHOTOS.map((photo, idx) => {
                   const isFocused = hoveredPhoto === idx;
                   const isDimmed = hoveredPhoto !== null && !isFocused;
+                  const mobileSpanClass =
+                    idx === 2 ? "col-span-2 sm:col-span-1" : "col-span-1";
+                  const aspectClass =
+                    idx === 2
+                      ? "aspect-[16/9] sm:aspect-[4/5] max-h-[26vh] sm:max-h-[54vh]"
+                      : "aspect-[4/4.3] sm:aspect-[4/5] max-h-[26vh] sm:max-h-[54vh]";
                   return (
                     <div
                       key={photo.src}
@@ -707,7 +713,7 @@ export function ScrollShowcaseSection() {
                       onClick={() =>
                         setHoveredPhoto(hoveredPhoto === idx ? null : idx)
                       }
-                      className={`cursor-pointer transition-all duration-300 ${
+                      className={`${mobileSpanClass} cursor-pointer transition-all duration-300 ${
                         isDimmed
                           ? "opacity-45 scale-[0.98]"
                           : isFocused
@@ -715,7 +721,9 @@ export function ScrollShowcaseSection() {
                             : "opacity-100"
                       }`}
                     >
-                      <div className="aspect-[4/5] max-h-[54vh] w-full overflow-hidden rounded-sm bg-paper-stone shadow-sm transition-shadow duration-300 hover:shadow-xl">
+                      <div
+                        className={`${aspectClass} w-full overflow-hidden rounded-sm bg-paper-stone shadow-sm transition-shadow duration-300 hover:shadow-xl`}
+                      >
                         <img
                           src={photo.src}
                           alt={photo.alt}
@@ -727,8 +735,8 @@ export function ScrollShowcaseSection() {
 
                       {/* Click-to-copy film palette dots */}
                       <div
-                        className={`mt-2.5 flex items-center justify-center gap-1.5 transition-opacity duration-300 ${
-                          isFocused ? "opacity-100" : "opacity-40"
+                        className={`mt-2 sm:mt-2.5 flex items-center justify-center gap-1.5 transition-opacity duration-300 ${
+                          isFocused ? "opacity-100" : "opacity-55 sm:opacity-40"
                         }`}
                       >
                         {photo.swatches.map((hex) => (
@@ -737,7 +745,7 @@ export function ScrollShowcaseSection() {
                             type="button"
                             onClick={(e) => handleCopySwatch(hex, e)}
                             title={`Copy ${hex}`}
-                            className="h-3 w-3 rounded-full border border-black/10 transition-transform hover:scale-125 active:scale-90"
+                            className="h-2.5 w-2.5 sm:h-3 sm:w-3 rounded-full border border-[#151412]/20 transition-transform hover:scale-125 active:scale-90"
                             style={{ backgroundColor: hex }}
                           />
                         ))}
@@ -747,12 +755,12 @@ export function ScrollShowcaseSection() {
                 })}
               </div>
 
-              <div className="mt-6 sm:mt-8 text-center">
-                <p className="font-serif italic text-[22px] sm:text-[30px] text-warmInk-body">
+              <div className="mt-4 sm:mt-8 text-center">
+                <p className="font-serif italic text-[20px] sm:text-[30px] leading-snug text-warmInk-body">
                   Quiet enough to think in. Smart enough to keep up.
                 </p>
                 {copiedSwatch && (
-                  <span className="animate-pop-in mt-1.5 inline-block font-mono text-[11px] text-warmInk-muted">
+                  <span className="animate-pop-in mt-1 inline-block font-mono text-[11px] text-warmInk-muted">
                     Copied {copiedSwatch}
                   </span>
                 )}
@@ -762,7 +770,7 @@ export function ScrollShowcaseSection() {
         </div>
 
         {/* Bottom Interactive Chapter Switcher Rail */}
-        <div className="relative z-10 pb-5 pt-2 shrink-0 flex items-center justify-center gap-2 px-5">
+        <div className="relative z-10 pb-4 sm:pb-5 pt-2 shrink-0 flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-5">
           {CHAPTERS.map((chapter, idx) => {
             const selected = activeIndex === idx;
             return (
@@ -770,7 +778,7 @@ export function ScrollShowcaseSection() {
                 key={chapter.id}
                 type="button"
                 onClick={() => jumpToChapter(idx)}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-[12px] transition-all duration-200 active:scale-95 focus:outline-none focus-visible:ring-1 focus-visible:ring-warmInk/30 ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 sm:px-3.5 py-1 text-[11px] sm:text-[12px] transition-all duration-200 active:scale-95 focus:outline-none focus-visible:ring-1 focus-visible:ring-warmInk/30 ${
                   selected
                     ? "bg-warmInk text-paper font-medium scale-105 shadow-xs"
                     : "bg-paper-elevated border border-[#151412]/10 text-warmInk-muted hover:text-warmInk hover:border-[#151412]/25"
