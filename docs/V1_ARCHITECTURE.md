@@ -89,11 +89,11 @@ apps/server/
 |---|---|---|---|
 | Voice to text | Groq | `WHISPER_MODEL` | `whisper-large-v3-turbo` |
 | Image to text | Groq | `GROQ_VISION_MODEL` | `qwen/qwen3.8-27b` |
-| Chat | Gemini | `LLM_CHAT_MODEL` | `gemini-4-hydrogen` |
+| Chat | Gemini | `LLM_CHAT_MODEL` | `gemini-3.1-flash-lite` |
 | Dreaming and fallback briefs | Gemini | `LLM_DREAM_MODEL` | `gemini-3.1-flash-lite` |
 | Hindsight consolidation and reflect | Gemini | `HINDSIGHT_API_LLM_MODEL` | `gemini-3.1-flash-lite` |
 
-**Fallback.** Gemini's free models are often overloaded, so each call gets 25 seconds before moving to the next model in `LLM_FALLBACK_MODELS`. Each model has its own quota, so this also stretches the free tier. Hydrogen costs about 5x Flash-Lite on a paid key; revisit chat's model at that switch.
+**Fallback.** Gemini's free models are often overloaded, so each call gets 25 seconds before moving to the next model in `LLM_FALLBACK_MODELS`. Each model has its own quota, so this also stretches the free tier. Only the Flash-Lite models are used, to stay cheap once the key is paid.
 
 PDFs and web pages are read by local tools and cost nothing. **Development runs on the free Gemini tier, with zero spend.** Google uses free-tier content to improve its products, so **switch to a paid key before anyone else's data goes in**. That is a key change only, no code. Prompt budgets still fit an 8k tokens/minute tier.
 
