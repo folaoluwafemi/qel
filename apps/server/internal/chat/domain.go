@@ -8,9 +8,13 @@ import (
 	"github.com/google/uuid"
 )
 
-var ErrConversationNotFound = errors.New("conversation not found")
+var (
+	ErrConversationNotFound = errors.New("conversation not found")
+	ErrEmptyMessage         = errors.New("nothing to send or save yet")
+)
 
 type Citation struct {
+	Index      int    `json:"index"`                 // the [n] marker used in the reply
 	Source     string `json:"source"`                // "hindsight" | "vault"
 	DocumentID string `json:"document_id,omitempty"` // vault_object_id if linked
 	Title      string `json:"title,omitempty"`

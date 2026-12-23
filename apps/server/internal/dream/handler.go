@@ -1,9 +1,11 @@
 package dream
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/folabuilds/qel/server/internal/platform/httpx"
 	"github.com/google/uuid"
@@ -37,16 +39,17 @@ func (h *Handler) handleRun(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// A cycle can outlast the edge proxy's 100s limit, so run it detached; clients poll
+	// GET /dream/runs and GET /briefs for the result.
 	userID := httpx.UserID(r.Context(), h.defaultUserID)
-	run, brief, err := h.svc.RunCycle(r.Context(), userID, req.GenerateBrief)
-	if err != nil {
-		httpx.WriteError(w, http.StatusBadGateway, err.Error())
-		return
-	}
-	httpx.WriteJSON(w, http.StatusOK, map[string]any{
-		"run":   run,
-		"brief": brief,
-	})
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 5*time.Minute)
+	go func() {
+		defer cancel()
+		if _, _, err := h.svc.RunCycle(ctx, userID, req.GenerateBrief); err != nil {
+			h.svc.logger.Warn("manual_dream_cycle_failed", "err", err)
+		}
+	}()
+	httpx.WriteJSON(w, http.StatusAccepted, map[string]string{"status": "started"})
 }
 
 func (h *Handler) handleListRuns(w http.ResponseWriter, r *http.Request) {

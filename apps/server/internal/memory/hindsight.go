@@ -29,10 +29,6 @@ func NewHindsightClient(baseURL, bankID, token string) *HindsightClient {
 	}
 }
 
-func (c *HindsightClient) MCPEndpoint() string {
-	return fmt.Sprintf("%s/mcp/%s/", c.baseURL, url.PathEscape(c.bankID))
-}
-
 func (c *HindsightClient) Health(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
@@ -61,12 +57,16 @@ func (c *HindsightClient) Retain(ctx context.Context, items []MemoryItem) error 
 		return nil
 	}
 
+	type wireEntity struct {
+		Text string `json:"text"`
+	}
 	type wireItem struct {
-		Content    string   `json:"content"`
-		Context    string   `json:"context"`
-		Timestamp  string   `json:"timestamp,omitempty"`
-		DocumentID string   `json:"document_id,omitempty"`
-		Tags       []string `json:"tags,omitempty"`
+		Content    string       `json:"content"`
+		Context    string       `json:"context"`
+		Timestamp  string       `json:"timestamp,omitempty"`
+		DocumentID string       `json:"document_id,omitempty"`
+		Tags       []string     `json:"tags,omitempty"`
+		Entities   []wireEntity `json:"entities,omitempty"`
 	}
 
 	wire := make([]wireItem, 0, len(items))
@@ -80,6 +80,11 @@ func (c *HindsightClient) Retain(ctx context.Context, items []MemoryItem) error 
 			Context:    NormalizeContext(it.Context, "qel:vault-item"),
 			DocumentID: it.DocumentID,
 			Tags:       it.Tags,
+		}
+		for _, e := range it.Entities {
+			if e = strings.TrimSpace(e); e != "" {
+				item.Entities = append(item.Entities, wireEntity{Text: e})
+			}
 		}
 		if !it.Timestamp.IsZero() {
 			item.Timestamp = it.Timestamp.UTC().Format(time.RFC3339)
@@ -118,16 +123,12 @@ func (c *HindsightClient) Recall(ctx context.Context, query string, maxTokens in
 	}
 
 	var parsed struct {
-		Results  []RecalledMemory `json:"results"`
-		Memories []RecalledMemory `json:"memories"`
+		Results []RecalledMemory `json:"results"`
 	}
 	if err := json.Unmarshal(raw, &parsed); err != nil {
 		return nil, fmt.Errorf("decode hindsight recall: %w", err)
 	}
-	if len(parsed.Results) > 0 {
-		return parsed.Results, nil
-	}
-	return parsed.Memories, nil
+	return parsed.Results, nil
 }
 
 func (c *HindsightClient) Reflect(ctx context.Context, query string) (Reflection, error) {
@@ -139,28 +140,37 @@ func (c *HindsightClient) Reflect(ctx context.Context, query string) (Reflection
 	endpoint := fmt.Sprintf("%s/v1/default/banks/%s/reflect", c.baseURL, url.PathEscape(c.bankID))
 	raw, err := c.postJSON(ctx, endpoint, map[string]any{
 		"query":  query,
-		"budget": "mid",
+		"budget": "low",
 	})
 	if err != nil {
 		return Reflection{}, err
 	}
 
-	var parsed struct {
-		Text     string           `json:"text"`
-		Response string           `json:"response"`
-		BasedOn  []RecalledMemory `json:"based_on"`
-	}
+	var parsed Reflection
 	if err := json.Unmarshal(raw, &parsed); err != nil {
 		return Reflection{}, fmt.Errorf("decode hindsight reflect: %w", err)
 	}
-	text := strings.TrimSpace(parsed.Text)
-	if text == "" {
-		text = strings.TrimSpace(parsed.Response)
+	parsed.Text = strings.TrimSpace(parsed.Text)
+	return parsed, nil
+}
+
+func (c *HindsightClient) Forget(ctx context.Context, documentID string) error {
+	endpoint := fmt.Sprintf("%s/v1/default/banks/%s/documents/%s", c.baseURL, url.PathEscape(c.bankID), url.PathEscape(documentID))
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, endpoint, nil)
+	if err != nil {
+		return err
 	}
-	return Reflection{
-		Text:    text,
-		BasedOn: parsed.BasedOn,
-	}, nil
+	c.applyAuth(req)
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return fmt.Errorf("hindsight delete document: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 && resp.StatusCode != http.StatusNotFound {
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+		return fmt.Errorf("hindsight delete document status %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+	}
+	return nil
 }
 
 func (c *HindsightClient) postJSON(ctx context.Context, endpoint string, payload any) ([]byte, error) {

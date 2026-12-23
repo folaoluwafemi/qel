@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
+	"github.com/folabuilds/qel/server/internal/platform/textx"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -92,6 +94,61 @@ func (r *PostgresRepo) GetByID(ctx context.Context, userID string, id uuid.UUID)
 	return obj, nil
 }
 
+func (r *PostgresRepo) GetByHash(ctx context.Context, userID, sha256 string) (Object, error) {
+	var obj Object
+	row := r.pool.QueryRow(ctx, `
+		SELECT `+selectColumns+`
+		FROM vault_objects
+		WHERE user_id = $1 AND sha256 = $2
+	`, userID, sha256)
+	if err := scanObject(row, &obj); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return Object{}, ErrNotFound
+		}
+		return Object{}, fmt.Errorf("get vault object by hash: %w", err)
+	}
+	return obj, nil
+}
+
+func (r *PostgresRepo) Delete(ctx context.Context, userID string, id uuid.UUID) error {
+	tag, err := r.pool.Exec(ctx, `DELETE FROM vault_objects WHERE id = $1 AND user_id = $2`, id, userID)
+	if err != nil {
+		return fmt.Errorf("delete vault object: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// RequeueInterrupted returns objects a previous process claimed but never finished.
+// Safe because exactly one server process runs the ingest worker.
+func (r *PostgresRepo) RequeueInterrupted(ctx context.Context) (int64, error) {
+	tag, err := r.pool.Exec(ctx, `
+		UPDATE vault_objects SET processing_status = 'pending', next_attempt_at = NOW()
+		WHERE processing_status = 'processing'
+	`)
+	if err != nil {
+		return 0, fmt.Errorf("requeue interrupted objects: %w", err)
+	}
+	return tag.RowsAffected(), nil
+}
+
+func (r *PostgresRepo) Retry(ctx context.Context, userID string, id uuid.UUID) error {
+	tag, err := r.pool.Exec(ctx, `
+		UPDATE vault_objects
+		SET processing_status = 'pending', processing_error = '', attempts = 0, next_attempt_at = NOW()
+		WHERE id = $1 AND user_id = $2 AND processing_status = 'failed'
+	`, id, userID)
+	if err != nil {
+		return fmt.Errorf("retry vault object: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 func (r *PostgresRepo) List(ctx context.Context, filter ListFilter) ([]Object, error) {
 	limit := filter.Limit
 	if limit <= 0 || limit > 100 {
@@ -114,8 +171,13 @@ func (r *PostgresRepo) List(ctx context.Context, filter ListFilter) ([]Object, e
 
 	orderBy := "recorded_at DESC, ingested_at DESC"
 	if q := strings.TrimSpace(filter.Query); q != "" {
-		conds = append(conds, fmt.Sprintf("search_vector @@ websearch_to_tsquery('english', $%d)", argIdx))
-		orderBy = fmt.Sprintf("ts_rank(search_vector, websearch_to_tsquery('english', $%d)) DESC, recorded_at DESC", argIdx)
+		tsquery := fmt.Sprintf("websearch_to_tsquery('english', $%d)", argIdx)
+		if filter.MatchAny {
+			// plainto_tsquery drops stopwords and ANDs the rest; swap to OR. NULL (no match) if empty.
+			tsquery = fmt.Sprintf("NULLIF(replace(plainto_tsquery('english', $%d)::text, ' & ', ' | '), '')::tsquery", argIdx)
+		}
+		conds = append(conds, "search_vector @@ "+tsquery)
+		orderBy = "ts_rank(search_vector, " + tsquery + ") DESC, recorded_at DESC"
 		args = append(args, q)
 		argIdx++
 	}
@@ -154,8 +216,8 @@ func (r *PostgresRepo) ClaimPendingForIngest(ctx context.Context, limit int) ([]
 		WITH next_jobs AS (
 			SELECT id
 			FROM vault_objects
-			WHERE processing_status = 'pending'
-			ORDER BY ingested_at ASC
+			WHERE processing_status = 'pending' AND next_attempt_at <= NOW()
+			ORDER BY (origin_surface LIKE 'import\_%') ASC, ingested_at ASC
 			FOR UPDATE SKIP LOCKED
 			LIMIT $1
 		)
@@ -182,8 +244,8 @@ func (r *PostgresRepo) ClaimPendingForIngest(ctx context.Context, limit int) ([]
 	return out, rows.Err()
 }
 
-func (r *PostgresRepo) MarkProcessed(ctx context.Context, id uuid.UUID, title, extractedText string, metadataPatch map[string]any) error {
-	patchJSON, err := json.Marshal(nonNilMap(metadataPatch))
+func (r *PostgresRepo) MarkProcessed(ctx context.Context, id uuid.UUID, ext Extraction) error {
+	patchJSON, err := json.Marshal(nonNilMap(ext.Metadata))
 	if err != nil {
 		return fmt.Errorf("marshal metadata patch: %w", err)
 	}
@@ -193,43 +255,65 @@ func (r *PostgresRepo) MarkProcessed(ctx context.Context, id uuid.UUID, title, e
 			title = CASE WHEN $2 <> '' AND title = '' THEN $2 ELSE title END,
 			extracted_text = CASE WHEN $3 <> '' THEN $3 ELSE extracted_text END,
 			metadata = metadata || $4::jsonb,
+			storage_key = CASE WHEN storage_key = '' THEN $5 ELSE storage_key END,
+			content_type = CASE WHEN content_type = '' THEN $6 ELSE content_type END,
+			size_bytes = CASE WHEN size_bytes = 0 THEN $7 ELSE size_bytes END,
 			processing_status = 'processed',
 			processing_error = ''
 		WHERE id = $1
-	`, id, strings.TrimSpace(title), strings.TrimSpace(extractedText), patchJSON)
+	`, id, textx.Clean(strings.TrimSpace(ext.Title)), textx.Clean(strings.TrimSpace(ext.Text)), patchJSON,
+		ext.StorageKey, ext.ContentType, ext.SizeBytes)
 	if err != nil {
 		return fmt.Errorf("mark vault object processed: %w", err)
 	}
 	return nil
 }
 
+// MarkFailed schedules another attempt with exponential backoff (1m, 4m, 16m) and only
+// marks the object failed once MaxIngestAttempts is reached.
 func (r *PostgresRepo) MarkFailed(ctx context.Context, id uuid.UUID, errMsg string) error {
 	_, err := r.pool.Exec(ctx, `
 		UPDATE vault_objects
-		SET processing_status = 'failed', processing_error = $2
+		SET attempts = attempts + 1,
+			processing_status = CASE WHEN attempts + 1 >= $3 THEN 'failed' ELSE 'pending' END,
+			next_attempt_at = NOW() + INTERVAL '1 minute' * power(4, attempts),
+			processing_error = $2
 		WHERE id = $1
-	`, id, strings.TrimSpace(errMsg))
+	`, id, textx.Clean(textx.Truncate(errMsg, 1000)), MaxIngestAttempts)
 	if err != nil {
 		return fmt.Errorf("mark vault object failed: %w", err)
 	}
 	return nil
 }
 
-func (r *PostgresRepo) ListUndreamedProcessed(ctx context.Context, userID string, limit int) ([]Object, error) {
-	if limit <= 0 {
-		limit = 20
-	}
-	rows, err := r.pool.Query(ctx, `
+func (r *PostgresRepo) ListUndreamed(ctx context.Context, userID string, imported bool, limit int) ([]Object, error) {
+	return r.queryObjects(ctx, `
 		SELECT `+selectColumns+`
 		FROM vault_objects
 		WHERE user_id = $1
 		  AND processing_status = 'processed'
 		  AND dream_status = 'pending'
-		ORDER BY recorded_at ASC
-		LIMIT $2
-	`, userID, limit)
+		  AND (origin_surface LIKE 'import\_%') = $2
+		ORDER BY recorded_at DESC
+		LIMIT $3
+	`, userID, imported, limit)
+}
+
+func (r *PostgresRepo) ListDreamedSince(ctx context.Context, userID string, since time.Time, limit int) ([]Object, error) {
+	return r.queryObjects(ctx, `
+		SELECT `+selectColumns+`
+		FROM vault_objects
+		WHERE user_id = $1 AND dream_status = 'dreamed' AND dreamed_at > $2
+		  AND origin_surface NOT LIKE 'import\_%'
+		ORDER BY recorded_at DESC
+		LIMIT $3
+	`, userID, since, limit)
+}
+
+func (r *PostgresRepo) queryObjects(ctx context.Context, query string, args ...any) ([]Object, error) {
+	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {
-		return nil, fmt.Errorf("list undreamed objects: %w", err)
+		return nil, fmt.Errorf("query vault objects: %w", err)
 	}
 	defer rows.Close()
 
@@ -237,7 +321,7 @@ func (r *PostgresRepo) ListUndreamedProcessed(ctx context.Context, userID string
 	for rows.Next() {
 		var obj Object
 		if err := scanObject(rows, &obj); err != nil {
-			return nil, fmt.Errorf("scan undreamed object: %w", err)
+			return nil, fmt.Errorf("scan vault object: %w", err)
 		}
 		out = append(out, obj)
 	}

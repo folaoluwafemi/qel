@@ -14,6 +14,9 @@ type MemoryItem struct {
 	Timestamp  time.Time `json:"timestamp,omitempty"`
 	DocumentID string    `json:"document_id,omitempty"`
 	Tags       []string  `json:"tags,omitempty"`
+	// Entities are the people, projects, places and works named in Content. Hindsight stores
+	// our facts without its own extraction pass, so its graph search relies on these.
+	Entities []string `json:"entities,omitempty"`
 }
 
 // NormalizeContext enforces the rule that memories are never filed under empty or "general".
@@ -29,18 +32,16 @@ func NormalizeContext(ctxLabel, fallback string) string {
 }
 
 type RecalledMemory struct {
-	ID         string  `json:"id,omitempty"`
-	Text       string  `json:"text"`
-	Type       string  `json:"type,omitempty"`
-	Context    string  `json:"context,omitempty"`
-	Timestamp  string  `json:"timestamp,omitempty"`
-	DocumentID string  `json:"document_id,omitempty"`
-	Score      float64 `json:"score,omitempty"`
+	ID         string `json:"id,omitempty"`
+	Text       string `json:"text"`
+	Type       string `json:"type,omitempty"`
+	Context    string `json:"context,omitempty"`
+	OccurredAt string `json:"occurred_start,omitempty"`
+	DocumentID string `json:"document_id,omitempty"`
 }
 
 type Reflection struct {
-	Text    string           `json:"text"`
-	BasedOn []RecalledMemory `json:"based_on,omitempty"`
+	Text string `json:"text"`
 }
 
 // Bank is the clean domain boundary around the Hindsight memory server.
@@ -49,5 +50,6 @@ type Bank interface {
 	Retain(ctx context.Context, items []MemoryItem) error
 	Recall(ctx context.Context, query string, maxTokens int) ([]RecalledMemory, error)
 	Reflect(ctx context.Context, query string) (Reflection, error)
-	MCPEndpoint() string
+	// Forget deletes every memory derived from one source document.
+	Forget(ctx context.Context, documentID string) error
 }

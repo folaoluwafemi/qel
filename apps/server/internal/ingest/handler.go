@@ -1,8 +1,13 @@
 package ingest
 
 import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
 	"io"
 	"net/http"
+	"strings"
 
 	"github.com/folabuilds/qel/server/internal/platform/httpx"
 	"github.com/folabuilds/qel/server/internal/vault"
@@ -29,7 +34,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 }
 
 func (h *Handler) handleImportYouTube(w http.ResponseWriter, r *http.Request) {
-	data, err := readPayloadOrFile(r, 50<<20)
+	data, err := readPayloadOrFile(r, 80<<20)
 	if err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, err.Error())
 		return
@@ -40,7 +45,7 @@ func (h *Handler) handleImportYouTube(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	report := ImportBatch(r.Context(), h.vaultSvc, "youtube_takeout", inputs)
+	report := ImportBatch(context.WithoutCancel(r.Context()), h.vaultSvc, "youtube_takeout", inputs)
 	if h.worker != nil && report.Created > 0 {
 		h.worker.Notify()
 	}
@@ -48,7 +53,7 @@ func (h *Handler) handleImportYouTube(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleImportInstagram(w http.ResponseWriter, r *http.Request) {
-	data, err := readPayloadOrFile(r, 50<<20)
+	data, err := readPayloadOrFile(r, 80<<20)
 	if err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, err.Error())
 		return
@@ -59,7 +64,7 @@ func (h *Handler) handleImportInstagram(w http.ResponseWriter, r *http.Request) 
 		httpx.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	report := ImportBatch(r.Context(), h.vaultSvc, "instagram_export", inputs)
+	report := ImportBatch(context.WithoutCancel(r.Context()), h.vaultSvc, "instagram_export", inputs)
 	if h.worker != nil && report.Created > 0 {
 		h.worker.Notify()
 	}
@@ -74,8 +79,9 @@ func (h *Handler) handleWake(w http.ResponseWriter, r *http.Request) {
 }
 
 func readPayloadOrFile(r *http.Request, maxBytes int64) ([]byte, error) {
-	if r.Header.Get("Content-Type") != "" && len(r.Header.Get("Content-Type")) >= 19 && r.Header.Get("Content-Type")[:19] == "multipart/form-data" {
-		if err := r.ParseMultipartForm(maxBytes); err != nil {
+	var src io.Reader = r.Body
+	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
+		if err := r.ParseMultipartForm(16 << 20); err != nil {
 			return nil, err
 		}
 		file, _, err := r.FormFile("file")
@@ -83,7 +89,17 @@ func readPayloadOrFile(r *http.Request, maxBytes int64) ([]byte, error) {
 			return nil, err
 		}
 		defer file.Close()
-		return io.ReadAll(io.LimitReader(file, maxBytes))
+		src = file
 	}
-	return io.ReadAll(io.LimitReader(r.Body, maxBytes))
+	data, err := io.ReadAll(io.LimitReader(src, maxBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > maxBytes {
+		return nil, fmt.Errorf("export is larger than %d MB; split it and import the parts", maxBytes>>20)
+	}
+	if trimmed := bytes.TrimSpace(data); len(trimmed) > 0 && trimmed[0] == '<' {
+		return nil, errors.New("this is an HTML export; request the export again in JSON format")
+	}
+	return data, nil
 }

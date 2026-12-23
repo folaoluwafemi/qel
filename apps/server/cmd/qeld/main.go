@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/folabuilds/qel/server/internal/dream"
 	"github.com/folabuilds/qel/server/internal/ingest"
 	"github.com/folabuilds/qel/server/internal/memory"
+	"github.com/folabuilds/qel/server/internal/platform/backup"
 	"github.com/folabuilds/qel/server/internal/platform/config"
 	"github.com/folabuilds/qel/server/internal/platform/db"
 	"github.com/folabuilds/qel/server/internal/platform/httpx"
@@ -50,13 +52,12 @@ func main() {
 
 	// 2. S3-Compatible Object Store (Cloudflare R2 now, Oracle OCI later)
 	objectStore, err := storage.NewS3Store(rootCtx, storage.S3Config{
-		Endpoint:      cfg.S3Endpoint,
-		Region:        cfg.S3Region,
-		Bucket:        cfg.S3Bucket,
-		AccessKeyID:   cfg.S3AccessKeyID,
-		SecretKey:     cfg.S3SecretKey,
-		PublicBaseURL: cfg.S3PublicBaseURL,
-		ForcePath:     cfg.S3ForcePath,
+		Endpoint:    cfg.S3Endpoint,
+		Region:      cfg.S3Region,
+		Bucket:      cfg.S3Bucket,
+		AccessKeyID: cfg.S3AccessKeyID,
+		SecretKey:   cfg.S3SecretKey,
+		ForcePath:   cfg.S3ForcePath,
 	})
 	if err != nil {
 		logger.Error("s3_init_failed", "err", err)
@@ -66,17 +67,19 @@ func main() {
 	// 3. Hindsight Memory Bank + Headless LLM Client
 	bank := memory.NewHindsightClient(cfg.HindsightURL, cfg.HindsightBankID, cfg.HindsightToken)
 	aiClient := llm.NewHTTPClient(llm.Options{
-		BaseURL:      cfg.LLMBaseURL,
-		APIKey:       cfg.LLMAPIKey,
-		ChatModel:    cfg.ChatModel,
-		DreamModel:   cfg.DreamModel,
-		GroqAPIKey:   cfg.GroqAPIKey,
-		WhisperModel: cfg.WhisperModel,
+		BaseURL:        cfg.LLMBaseURL,
+		APIKey:         cfg.LLMAPIKey,
+		ChatModel:      cfg.ChatModel,
+		DreamModel:     cfg.DreamModel,
+		VisionModel:    cfg.VisionModel,
+		FallbackModels: cfg.FallbackModels,
+		GroqAPIKey:     cfg.GroqAPIKey,
+		WhisperModel:   cfg.WhisperModel,
 	})
 
 	// 4. Feature Modules (Vault, Ingest, Dream, Chat)
 	vaultRepo := vault.NewPostgresRepo(pool)
-	vaultSvc := vault.NewService(vaultRepo, objectStore)
+	vaultSvc := vault.NewService(vaultRepo, objectStore, bank)
 	vaultHandler := vault.NewHandler(vaultSvc, cfg.DefaultUserID)
 
 	extractor := ingest.NewExtractor(objectStore, aiClient)
@@ -94,16 +97,28 @@ func main() {
 
 	// 5. HTTP Routes
 	mux := http.NewServeMux()
+	health := &healthChecker{
+		logger: logger,
+		probes: map[string]func(context.Context) error{
+			"hindsight_online":  bank.Health,
+			"models_available":  aiClient.CheckModels,
+			"readers_available": aiClient.CheckReaders,
+			"storage_ok":        objectStore.Check,
+		},
+	}
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
-		hindsightOK := bank.Health(r.Context()) == nil
-		httpx.WriteJSON(w, http.StatusOK, map[string]any{
-			"status":           "healthy",
-			"service":          "qel-server",
-			"s3_configured":    objectStore.Enabled(),
-			"hindsight_online": hindsightOK,
-			"mcp_endpoint":     bank.MCPEndpoint(),
-			"timestamp":        time.Now().UTC().Format(time.RFC3339),
-		})
+		body := map[string]any{
+			"status":    "healthy",
+			"service":   "qel-server",
+			"timestamp": time.Now().UTC().Format(time.RFC3339),
+		}
+		for name, ok := range health.check(r.Context()) {
+			body[name] = ok
+			if !ok {
+				body["status"] = "degraded"
+			}
+		}
+		httpx.WriteJSON(w, http.StatusOK, body)
 	})
 
 	// Single-call Dashboard endpoint powering the Serendpt-inspired home view.
@@ -157,6 +172,7 @@ func main() {
 	// 6. Start Background Workers
 	go ingestWorker.Run(rootCtx)
 	go dreamScheduler.Run(rootCtx)
+	go backup.NewRunner(objectStore, cfg.DatabaseURL, []string{cfg.HindsightDatabase}, cfg.APIKey, cfg.BackupInterval, logger).Run(rootCtx)
 
 	// 7. Start HTTP Server with Graceful Shutdown
 	srv := &http.Server{
@@ -182,4 +198,52 @@ func main() {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	_ = srv.Shutdown(shutdownCtx)
+}
+
+// healthChecker exercises each dependency for real: "configured" is not the same as "works".
+// Results are cached so the public endpoint can't be used to hammer upstreams.
+type healthChecker struct {
+	probes map[string]func(context.Context) error
+	logger *slog.Logger
+
+	mu        sync.Mutex
+	checkedAt time.Time
+	results   map[string]bool
+}
+
+func (h *healthChecker) check(ctx context.Context) map[string]bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	ttl := time.Minute
+	for _, ok := range h.results {
+		if !ok {
+			ttl = 10 * time.Second // notice recovery quickly, e.g. while Hindsight boots
+		}
+	}
+	if time.Since(h.checkedAt) < ttl {
+		return h.results
+	}
+	// Detached: one impatient client must not cache a false failure for everyone.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 8*time.Second)
+	defer cancel()
+
+	var wg sync.WaitGroup
+	var resMu sync.Mutex
+	results := make(map[string]bool, len(h.probes))
+	for name, probe := range h.probes {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			err := probe(ctx)
+			if err != nil {
+				h.logger.Warn("health_probe_failed", "probe", name, "err", err)
+			}
+			resMu.Lock()
+			results[name] = err == nil
+			resMu.Unlock()
+		}()
+	}
+	wg.Wait()
+	h.results, h.checkedAt = results, time.Now()
+	return results
 }

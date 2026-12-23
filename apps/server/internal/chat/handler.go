@@ -98,17 +98,26 @@ func (h *Handler) handleSendMessage(w http.ResponseWriter, r *http.Request) {
 
 	turn, err := h.svc.SendMessage(r.Context(), httpx.UserID(r.Context(), h.defaultUserID), id, req.Content)
 	if err != nil {
-		switch {
-		case errors.Is(err, ErrConversationNotFound):
-			httpx.WriteError(w, http.StatusNotFound, "conversation not found")
-		case errors.Is(err, llm.ErrLLMNotConfigured):
-			httpx.WriteError(w, http.StatusServiceUnavailable, err.Error())
-		default:
-			httpx.WriteError(w, http.StatusInternalServerError, err.Error())
-		}
+		writeTurnError(w, err)
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, turn)
+}
+
+// writeTurnError keeps provider problems distinguishable, so the client can say what to do.
+func writeTurnError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, ErrConversationNotFound):
+		httpx.WriteError(w, http.StatusNotFound, "conversation not found")
+	case errors.Is(err, ErrEmptyMessage):
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, llm.ErrLLMNotConfigured):
+		httpx.WriteError(w, http.StatusServiceUnavailable, err.Error())
+	case llm.IsRateLimited(err):
+		httpx.WriteError(w, http.StatusTooManyRequests, "the model provider's rate limit was reached; try again shortly")
+	default:
+		httpx.WriteError(w, http.StatusBadGateway, err.Error())
+	}
 }
 
 func (h *Handler) handleWrap(w http.ResponseWriter, r *http.Request) {
@@ -119,11 +128,7 @@ func (h *Handler) handleWrap(w http.ResponseWriter, r *http.Request) {
 	}
 	summary, err := h.svc.WrapConversation(r.Context(), httpx.UserID(r.Context(), h.defaultUserID), id)
 	if err != nil {
-		if errors.Is(err, ErrConversationNotFound) {
-			httpx.WriteError(w, http.StatusNotFound, "conversation not found")
-			return
-		}
-		httpx.WriteError(w, http.StatusInternalServerError, err.Error())
+		writeTurnError(w, err)
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{

@@ -1,6 +1,7 @@
 package vault
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strconv"
@@ -26,6 +27,8 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/vault/objects", h.handleList)
 	mux.HandleFunc("GET /api/v1/vault/search", h.handleList)
 	mux.HandleFunc("GET /api/v1/vault/objects/{id}", h.handleGet)
+	mux.HandleFunc("DELETE /api/v1/vault/objects/{id}", h.handleDelete)
+	mux.HandleFunc("POST /api/v1/vault/objects/{id}/retry", h.handleRetry)
 	mux.HandleFunc("POST /api/v1/vault/upload-url", h.handlePresignUpload)
 	mux.HandleFunc("POST /api/v1/vault/upload", h.handleDirectUpload)
 }
@@ -135,6 +138,31 @@ func (h *Handler) handleGet(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"object": obj})
 }
 
+func (h *Handler) handleDelete(w http.ResponseWriter, r *http.Request) {
+	h.byID(w, r, h.svc.Delete)
+}
+
+func (h *Handler) handleRetry(w http.ResponseWriter, r *http.Request) {
+	h.byID(w, r, h.svc.Retry)
+}
+
+func (h *Handler) byID(w http.ResponseWriter, r *http.Request, do func(context.Context, string, uuid.UUID) error) {
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid object id")
+		return
+	}
+	if err := do(r.Context(), httpx.UserID(r.Context(), h.defaultUserID), id); err != nil {
+		if errors.Is(err, ErrNotFound) {
+			httpx.WriteError(w, http.StatusNotFound, "object not found")
+			return
+		}
+		httpx.WriteError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (h *Handler) handlePresignUpload(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		FileName    string `json:"file_name"`
@@ -168,7 +196,13 @@ func (h *Handler) handlePresignUpload(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleDirectUpload(w http.ResponseWriter, r *http.Request) {
-	if err := r.ParseMultipartForm(100 << 20); err != nil {
+	r.Body = http.MaxBytesReader(w, r.Body, MaxUploadBytes+(1<<20))
+	if err := r.ParseMultipartForm(16 << 20); err != nil {
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			httpx.WriteError(w, http.StatusRequestEntityTooLarge, ErrTooLarge.Error())
+			return
+		}
 		httpx.WriteError(w, http.StatusBadRequest, "invalid multipart form: "+err.Error())
 		return
 	}
@@ -209,6 +243,8 @@ func (h *Handler) handleDirectUpload(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case errors.Is(err, storage.ErrStorageNotConfigured):
 			httpx.WriteError(w, http.StatusServiceUnavailable, err.Error())
+		case errors.Is(err, ErrTooLarge):
+			httpx.WriteError(w, http.StatusRequestEntityTooLarge, err.Error())
 		case errors.Is(err, ErrInvalidInput):
 			httpx.WriteError(w, http.StatusBadRequest, err.Error())
 		default:

@@ -83,11 +83,9 @@ func authMiddleware(apiKey, defaultUserID string, next http.Handler) http.Handle
 			}
 		}
 
-		userID := strings.TrimSpace(r.Header.Get("X-Qel-User"))
-		if userID == "" {
-			userID = defaultUserID
-		}
-		next.ServeHTTP(w, r.WithContext(WithUserID(r.Context(), userID)))
+		// v1 is single-owner. The memory bank and dreamer are not partitioned by user, so
+		// identity comes from the key alone and is never taken from a request header.
+		next.ServeHTTP(w, r.WithContext(WithUserID(r.Context(), defaultUserID)))
 	})
 }
 
@@ -109,7 +107,7 @@ func corsMiddleware(allowedOrigins []string, next http.Handler) http.Handler {
 			w.Header().Set("Vary", "Origin")
 		}
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-API-Key, X-Qel-User")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-API-Key")
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
 			return

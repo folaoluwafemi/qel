@@ -1,11 +1,17 @@
+# Cap container logs; Hindsight alone writes a stats line every 30s.
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
 services:
   postgres:
     image: pgvector/pgvector:pg17
     container_name: qel-postgres
     restart: unless-stopped
+    logging: *logging
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-qel}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-qel_change_me}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB:-qel}
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -19,9 +25,10 @@ services:
       - qel-net
 
   hindsight:
-    image: ghcr.io/vectorize-io/hindsight:${HINDSIGHT_VERSION:-latest}
+    image: ghcr.io/vectorize-io/hindsight:${HINDSIGHT_VERSION:-1.3.3}
     container_name: qel-hindsight
     restart: unless-stopped
+    logging: *logging
     depends_on:
       postgres:
         condition: service_healthy
@@ -30,12 +37,25 @@ services:
       - "127.0.0.1:${HINDSIGHT_API_PORT:-8888}:8888"
       - "127.0.0.1:${HINDSIGHT_DASHBOARD_PORT:-9999}:9999"
     environment:
-      HINDSIGHT_API_DATABASE_URL: postgresql://${POSTGRES_USER:-qel}:${POSTGRES_PASSWORD:-qel_change_me}@postgres:5432/hindsight
+      HINDSIGHT_API_DATABASE_URL: postgresql://${POSTGRES_USER:-qel}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/hindsight
       HINDSIGHT_API_RUN_MIGRATIONS_ON_STARTUP: "true"
       HINDSIGHT_API_WORKER_ID: "qel-hindsight"
       HINDSIGHT_API_LLM_PROVIDER: ${HINDSIGHT_API_LLM_PROVIDER:-openai}
       HINDSIGHT_API_LLM_API_KEY: ${HINDSIGHT_API_LLM_API_KEY:-${LLM_API_KEY:-}}
       HINDSIGHT_API_LLM_MODEL: ${HINDSIGHT_API_LLM_MODEL:-gpt-4o-mini}
+      HINDSIGHT_API_REFLECT_LLM_MODEL: ${HINDSIGHT_API_REFLECT_LLM_MODEL:-${HINDSIGHT_API_LLM_MODEL:-gpt-4o-mini}}
+      # Hindsight defaults to "auto", which Groq rejects on the free plan.
+      HINDSIGHT_API_LLM_GROQ_SERVICE_TIER: ${HINDSIGHT_API_LLM_GROQ_SERVICE_TIER:-on_demand}
+      # Qel's dreamer already distils facts and names entities, so store them as given.
+      # Any other mode spends a second LLM call (~4k tokens) on every capture.
+      HINDSIGHT_API_RETAIN_EXTRACTION_MODE: ${HINDSIGHT_API_RETAIN_EXTRACTION_MODE:-chunks}
+      # Token budgets for an 8k tokens/minute provider tier. Raise these on a paid tier.
+      HINDSIGHT_API_LLM_TIMEOUT: ${HINDSIGHT_API_LLM_TIMEOUT:-45}
+      HINDSIGHT_API_LLM_MAX_CONCURRENT: ${HINDSIGHT_API_LLM_MAX_CONCURRENT:-1}
+      HINDSIGHT_API_RETAIN_CHUNK_SIZE: ${HINDSIGHT_API_RETAIN_CHUNK_SIZE:-3000}
+      HINDSIGHT_API_RETAIN_MAX_COMPLETION_TOKENS: ${HINDSIGHT_API_RETAIN_MAX_COMPLETION_TOKENS:-3500}
+      HINDSIGHT_API_CONSOLIDATION_MAX_COMPLETION_TOKENS: ${HINDSIGHT_API_CONSOLIDATION_MAX_COMPLETION_TOKENS:-2500}
+      HINDSIGHT_API_REFLECT_MAX_COMPLETION_TOKENS: ${HINDSIGHT_API_REFLECT_MAX_COMPLETION_TOKENS:-2000}
     networks:
       - qel-net
 
@@ -45,6 +65,7 @@ services:
       dockerfile: Dockerfile
     container_name: qel-server
     restart: unless-stopped
+    logging: *logging
     depends_on:
       postgres:
         condition: service_healthy
@@ -53,10 +74,10 @@ services:
     environment:
       PORT: "8080"
       QEL_ENV: ${QEL_ENV:-production}
-      QEL_API_KEY: ${QEL_API_KEY:-}
+      QEL_API_KEY: ${QEL_API_KEY:?set QEL_API_KEY}
       QEL_DEFAULT_USER_ID: ${QEL_DEFAULT_USER_ID:-owner}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-*}
-      DATABASE_URL: postgresql://${POSTGRES_USER:-qel}:${POSTGRES_PASSWORD:-qel_change_me}@postgres:5432/${POSTGRES_DB:-qel}?sslmode=disable
+      DATABASE_URL: postgresql://${POSTGRES_USER:-qel}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-qel}?sslmode=disable
 
       # Hindsight Memory Bank (internal Docker network)
       HINDSIGHT_URL: http://hindsight:8888
@@ -69,7 +90,6 @@ services:
       S3_BUCKET: ${S3_BUCKET:-qel-vault}
       S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
       S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
-      S3_PUBLIC_URL: ${S3_PUBLIC_URL:-}
       S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-true}
 
       # Headless AI & Chat Providers
@@ -77,6 +97,8 @@ services:
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_CHAT_MODEL: ${LLM_CHAT_MODEL:-gpt-4o-mini}
       LLM_DREAM_MODEL: ${LLM_DREAM_MODEL:-gpt-4o-mini}
+      LLM_FALLBACK_MODELS: ${LLM_FALLBACK_MODELS:-}
+      GROQ_VISION_MODEL: ${GROQ_VISION_MODEL:-}
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       WHISPER_MODEL: ${WHISPER_MODEL:-whisper-large-v3-turbo}
 
@@ -85,6 +107,7 @@ services:
       INGEST_CONCURRENCY: ${INGEST_CONCURRENCY:-3}
       DREAM_INTERVAL: ${DREAM_INTERVAL:-30m}
       DREAM_BATCH_SIZE: ${DREAM_BATCH_SIZE:-20}
+      BACKUP_INTERVAL: ${BACKUP_INTERVAL:-24h}
     networks:
       - qel-net
 

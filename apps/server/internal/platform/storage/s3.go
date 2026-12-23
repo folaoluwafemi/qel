@@ -11,6 +11,7 @@ import (
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 )
 
 var ErrStorageNotConfigured = errors.New("object storage is not configured")
@@ -19,28 +20,28 @@ var ErrStorageNotConfigured = errors.New("object storage is not configured")
 // Point S3_ENDPOINT at Cloudflare R2 today and Oracle OCI Object Storage later with zero code changes.
 type ObjectStore interface {
 	Enabled() bool
+	// Check proves the credentials can really read the bucket, not just that they are set.
+	Check(ctx context.Context) error
 	Put(ctx context.Context, key string, contentType string, body io.Reader) error
 	Get(ctx context.Context, key string) (io.ReadCloser, string, error)
 	PresignPut(ctx context.Context, key string, contentType string, ttl time.Duration) (string, error)
 	PresignGet(ctx context.Context, key string, ttl time.Duration) (string, error)
-	PublicURL(key string) string
+	Delete(ctx context.Context, key string) error
 }
 
 type S3Config struct {
-	Endpoint      string
-	Region        string
-	Bucket        string
-	AccessKeyID   string
-	SecretKey     string
-	PublicBaseURL string
-	ForcePath     bool
+	Endpoint    string
+	Region      string
+	Bucket      string
+	AccessKeyID string
+	SecretKey   string
+	ForcePath   bool
 }
 
 type S3Store struct {
-	client        *s3.Client
-	presigner     *s3.PresignClient
-	bucket        string
-	publicBaseURL string
+	client    *s3.Client
+	presigner *s3.PresignClient
+	bucket    string
 }
 
 func NewS3Store(ctx context.Context, cfg S3Config) (ObjectStore, error) {
@@ -63,17 +64,32 @@ func NewS3Store(ctx context.Context, cfg S3Config) (ObjectStore, error) {
 	client := s3.NewFromConfig(awsCfg, func(o *s3.Options) {
 		o.BaseEndpoint = aws.String(cfg.Endpoint)
 		o.UsePathStyle = cfg.ForcePath
+		// S3-compatible providers (R2, OCI) don't all accept the SDK's default CRC trailers.
+		o.RequestChecksumCalculation = aws.RequestChecksumCalculationWhenRequired
+		o.ResponseChecksumValidation = aws.ResponseChecksumValidationWhenRequired
 	})
 
 	return &S3Store{
-		client:        client,
-		presigner:     s3.NewPresignClient(client),
-		bucket:        cfg.Bucket,
-		publicBaseURL: cfg.PublicBaseURL,
+		client:    client,
+		presigner: s3.NewPresignClient(client),
+		bucket:    cfg.Bucket,
 	}, nil
 }
 
 func (s *S3Store) Enabled() bool { return true }
+
+func (s *S3Store) Check(ctx context.Context) error {
+	body, _, err := s.Get(ctx, "health/does-not-exist")
+	if err == nil {
+		body.Close()
+		return nil
+	}
+	var missing *types.NoSuchKey
+	if errors.As(err, &missing) {
+		return nil
+	}
+	return err
+}
 
 func (s *S3Store) Put(ctx context.Context, key string, contentType string, body io.Reader) error {
 	input := &s3.PutObjectInput{
@@ -136,22 +152,31 @@ func (s *S3Store) PresignGet(ctx context.Context, key string, ttl time.Duration)
 	return req.URL, nil
 }
 
-func (s *S3Store) PublicURL(key string) string {
-	if s.publicBaseURL == "" || key == "" {
-		return ""
+func (s *S3Store) Delete(ctx context.Context, key string) error {
+	if _, err := s.client.DeleteObject(ctx, &s3.DeleteObjectInput{
+		Bucket: aws.String(s.bucket),
+		Key:    aws.String(key),
+	}); err != nil {
+		return fmt.Errorf("s3 delete %s: %w", key, err)
 	}
-	return s.publicBaseURL + "/" + key
+	return nil
 }
 
 type noopStore struct{}
 
-func (n *noopStore) Enabled() bool                                                        { return false }
-func (n *noopStore) Put(context.Context, string, string, io.Reader) error                 { return ErrStorageNotConfigured }
-func (n *noopStore) Get(context.Context, string) (io.ReadCloser, string, error)           { return nil, "", ErrStorageNotConfigured }
+func (n *noopStore) Check(context.Context) error { return ErrStorageNotConfigured }
+
+func (n *noopStore) Enabled() bool { return false }
+func (n *noopStore) Put(context.Context, string, string, io.Reader) error {
+	return ErrStorageNotConfigured
+}
+func (n *noopStore) Get(context.Context, string) (io.ReadCloser, string, error) {
+	return nil, "", ErrStorageNotConfigured
+}
 func (n *noopStore) PresignPut(context.Context, string, string, time.Duration) (string, error) {
 	return "", ErrStorageNotConfigured
 }
 func (n *noopStore) PresignGet(context.Context, string, time.Duration) (string, error) {
 	return "", ErrStorageNotConfigured
 }
-func (n *noopStore) PublicURL(string) string { return "" }
+func (n *noopStore) Delete(context.Context, string) error { return ErrStorageNotConfigured }

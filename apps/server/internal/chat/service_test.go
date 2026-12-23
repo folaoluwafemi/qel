@@ -64,7 +64,7 @@ func (s *stubBank) Recall(context.Context, string, int) ([]memory.RecalledMemory
 func (s *stubBank) Reflect(context.Context, string) (memory.Reflection, error) {
 	return memory.Reflection{}, nil
 }
-func (s *stubBank) MCPEndpoint() string { return "" }
+func (s *stubBank) Forget(context.Context, string) error { return nil }
 
 type stubLLM struct {
 	reply        string
@@ -76,6 +76,9 @@ func (s *stubLLM) Complete(_ context.Context, req llm.CompletionRequest) (string
 	return s.reply, nil
 }
 func (s *stubLLM) TranscribeAudio(context.Context, string, io.Reader) (string, error) {
+	return "", nil
+}
+func (s *stubLLM) DescribeImage(context.Context, string, string, []byte) (string, error) {
 	return "", nil
 }
 func (s *stubLLM) ChatModel() string  { return "test-chat" }
@@ -91,7 +94,7 @@ func TestSendMessageGroundsInRecallAndDoesNotAutoRetain(t *testing.T) {
 			DocumentID: "obj-1",
 		}},
 	}
-	ai := &stubLLM{reply: "Your OCI + R2 plan is cleanly portable."}
+	ai := &stubLLM{reply: "Your OCI + R2 plan is cleanly portable 【1†source】."}
 
 	svc := NewService(repo, nil, bank, ai, logger)
 	conv, err := svc.CreateConversation(context.Background(), "owner", "Infra check")
@@ -122,4 +125,26 @@ func TestSendMessageGroundsInRecallAndDoesNotAutoRetain(t *testing.T) {
 		t.Fatalf("expected explicit wrap to retain 1 fact, retained=%d wrapped=%v", len(bank.retained), repo.wrapped)
 	}
 	_ = vault.ModalityNote
+}
+
+func TestOnlyCitedSourcesAreReturned(t *testing.T) {
+	sources := []Citation{{Index: 1}, {Index: 2}, {Index: 3}}
+	reply, cited := citedSources("Yes [2]. Also 【3†L1】 and [9].", sources)
+	if reply != "Yes [2]. Also [3] and [9]." || len(cited) != 2 || cited[0].Index != 2 || cited[1].Index != 3 {
+		t.Fatalf("reply=%q cited=%+v", reply, cited)
+	}
+}
+
+func TestGroupedCitationsAreSplit(t *testing.T) {
+	reply, cited := citedSources("Burnt orange [1, 3]. In [1, 2026] no.", []Citation{{Index: 1}, {Index: 2}, {Index: 3}})
+	if reply != "Burnt orange [1][3]. In [1, 2026] no." || len(cited) != 2 {
+		t.Fatalf("reply=%q cited=%+v", reply, cited)
+	}
+}
+
+func TestRecentWithinKeepsNewest(t *testing.T) {
+	h := []Message{{Content: "aaaa"}, {Content: "bb"}, {Content: "cc"}}
+	if got := recentWithin(h, 5); len(got) != 2 || got[0].Content != "bb" {
+		t.Fatalf("got %+v", got)
+	}
 }

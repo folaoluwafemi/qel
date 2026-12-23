@@ -3,6 +3,7 @@ package vault
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/folabuilds/qel/server/internal/platform/storage"
 	"github.com/google/uuid"
@@ -19,16 +20,28 @@ func (m *memRepo) CreateOrGetByHash(_ context.Context, obj Object) (Object, bool
 	m.byHash[obj.SHA256] = obj
 	return obj, true, nil
 }
-func (m *memRepo) GetByID(context.Context, string, uuid.UUID) (Object, error) { return Object{}, ErrNotFound }
-func (m *memRepo) List(context.Context, ListFilter) ([]Object, error)         { return nil, nil }
+func (m *memRepo) GetByID(context.Context, string, uuid.UUID) (Object, error) {
+	return Object{}, ErrNotFound
+}
+func (m *memRepo) List(context.Context, ListFilter) ([]Object, error) { return nil, nil }
 func (m *memRepo) ClaimPendingForIngest(context.Context, int) ([]Object, error) {
 	return nil, nil
 }
-func (m *memRepo) MarkProcessed(context.Context, uuid.UUID, string, string, map[string]any) error {
-	return nil
+func (m *memRepo) GetByHash(_ context.Context, _, hash string) (Object, error) {
+	if o, ok := m.byHash[hash]; ok {
+		return o, nil
+	}
+	return Object{}, ErrNotFound
 }
-func (m *memRepo) MarkFailed(context.Context, uuid.UUID, string) error { return nil }
-func (m *memRepo) ListUndreamedProcessed(context.Context, string, int) ([]Object, error) {
+func (m *memRepo) Delete(context.Context, string, uuid.UUID) error            { return nil }
+func (m *memRepo) RequeueInterrupted(context.Context) (int64, error)          { return 0, nil }
+func (m *memRepo) Retry(context.Context, string, uuid.UUID) error             { return nil }
+func (m *memRepo) MarkProcessed(context.Context, uuid.UUID, Extraction) error { return nil }
+func (m *memRepo) MarkFailed(context.Context, uuid.UUID, string) error        { return nil }
+func (m *memRepo) ListUndreamed(context.Context, string, bool, int) ([]Object, error) {
+	return nil, nil
+}
+func (m *memRepo) ListDreamedSince(context.Context, string, time.Time, int) ([]Object, error) {
 	return nil, nil
 }
 func (m *memRepo) MarkDreamed(context.Context, []uuid.UUID, DreamStatus) error { return nil }
@@ -36,7 +49,7 @@ func (m *memRepo) MarkDreamed(context.Context, []uuid.UUID, DreamStatus) error {
 func TestVaultCaptureDeduplicatesAndSetsStatus(t *testing.T) {
 	store, _ := storage.NewS3Store(context.Background(), storage.S3Config{})
 	repo := &memRepo{byHash: map[string]Object{}}
-	svc := NewService(repo, store)
+	svc := NewService(repo, store, nil)
 
 	// Plain note should be immediately marked processed.
 	obj1, created1, err := svc.Capture(context.Background(), CaptureInput{
@@ -72,5 +85,21 @@ func TestVaultCaptureDeduplicatesAndSetsStatus(t *testing.T) {
 	}
 	if yt.Modality != ModalityYouTube || yt.ProcessingStatus != StatusPending {
 		t.Fatalf("expected pending youtube object, got mod=%s status=%s", yt.Modality, yt.ProcessingStatus)
+	}
+}
+
+func TestFileTypeInference(t *testing.T) {
+	for _, tc := range []struct {
+		ct, name string
+		want     Modality
+	}{
+		{"application/octet-stream", "memo.M4A", ModalityVoiceMemo},
+		{"audio/webm;codecs=opus", "memo.webm", ModalityVoiceMemo},
+		{"", "scan.pdf", ModalityPDF},
+		{"application/zip", "x.zip", ModalityOther},
+	} {
+		if got := inferModality("", resolveContentType(tc.ct, tc.name)); got != tc.want {
+			t.Errorf("%s %s: got %s want %s", tc.ct, tc.name, got, tc.want)
+		}
 	}
 }

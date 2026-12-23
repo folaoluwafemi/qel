@@ -46,7 +46,7 @@ http://127.0.0.1:8888/mcp/qel/
 ## 5. Moving Vault Storage from Cloudflare R2 → Oracle OCI Object Storage Later
 Because `internal/platform/storage` uses standard S3 APIs, switching to Oracle OCI Object Storage requires **zero code changes**:
 1. Create a bucket in OCI Object Storage + generate an OCI Customer Secret Key (S3 Compatibility API).
-2. Update 3 env vars in `.env`:
+2. Copy the existing objects across, then update these env vars in `.env`:
    ```env
    S3_ENDPOINT=https://<OCI_NAMESPACE>.compat.objectstorage.<OCI_REGION>.oraclecloud.com
    S3_REGION=<OCI_REGION>
@@ -55,3 +55,17 @@ Because `internal/platform/storage` uses standard S3 APIs, switching to Oracle O
    S3_SECRET_ACCESS_KEY=<OCI_CUSTOMER_SECRET_KEY>
    ```
 3. Restart: `docker compose up -d qel-server`.
+
+## 6. Backups and Restore
+`qel-server` dumps the `qel` and `hindsight` databases into the vault bucket every 24h (`BACKUP_INTERVAL`), starting 2 minutes after boot. Look for `backup_uploaded` in `docker logs qel-server`.
+
+To restore, download the `.dump` you want from `backups/` in the bucket, then:
+```bash
+docker compose stop qel-server hindsight
+docker compose exec -T postgres pg_restore -U qel -d qel --clean --if-exists --no-owner < qel.dump
+docker compose exec -T postgres pg_restore -U qel -d hindsight --clean --if-exists --no-owner < hindsight.dump
+docker compose up -d
+```
+
+## 7. R2 Token
+The S3 keys need **Object Read & Write** on the vault bucket. Check with `curl -s http://127.0.0.1:8080/health`: `storage_ok` must be `true`.

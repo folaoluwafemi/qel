@@ -119,16 +119,20 @@ func (r *PostgresRepo) AddMessage(ctx context.Context, m Message) error {
 	return nil
 }
 
+// ListMessages returns the most recent messages in chronological order.
 func (r *PostgresRepo) ListMessages(ctx context.Context, conversationID uuid.UUID, limit int) ([]Message, error) {
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
 	rows, err := r.pool.Query(ctx, `
-		SELECT id, conversation_id, role, content, citations, recalled_count, created_at
-		FROM messages
-		WHERE conversation_id = $1
+		SELECT * FROM (
+			SELECT id, conversation_id, role, content, citations, recalled_count, created_at
+			FROM messages
+			WHERE conversation_id = $1
+			ORDER BY created_at DESC
+			LIMIT $2
+		) latest
 		ORDER BY created_at ASC
-		LIMIT $2
 	`, conversationID, limit)
 	if err != nil {
 		return nil, fmt.Errorf("list messages: %w", err)

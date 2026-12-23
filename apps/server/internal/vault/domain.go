@@ -14,6 +14,7 @@ import (
 var (
 	ErrNotFound     = errors.New("vault object not found")
 	ErrInvalidInput = errors.New("invalid vault input")
+	ErrTooLarge     = errors.New("file is larger than the upload limit")
 )
 
 type Modality string
@@ -136,18 +137,41 @@ type ListFilter struct {
 	UserID   string
 	Modality Modality
 	Query    string
+	// MatchAny ranks objects sharing any word with Query (for natural-language questions)
+	// instead of requiring every word (for the search box).
+	MatchAny bool
 	Limit    int
 	Offset   int
 }
 
+// Extraction is the derived data a worker attaches to an object after processing.
+type Extraction struct {
+	Title       string
+	Text        string
+	Metadata    map[string]any
+	StorageKey  string // set only when the worker archived a remote file into the Vault
+	ContentType string
+	SizeBytes   int64
+}
+
+// MaxIngestAttempts is how many times extraction is tried before an object is marked failed.
+const MaxIngestAttempts = 4
+
 type Repository interface {
 	CreateOrGetByHash(ctx context.Context, obj Object) (Object, bool, error)
 	GetByID(ctx context.Context, userID string, id uuid.UUID) (Object, error)
+	GetByHash(ctx context.Context, userID, sha256 string) (Object, error)
+	Delete(ctx context.Context, userID string, id uuid.UUID) error
 	List(ctx context.Context, filter ListFilter) ([]Object, error)
+	RequeueInterrupted(ctx context.Context) (int64, error)
+	Retry(ctx context.Context, userID string, id uuid.UUID) error
 	ClaimPendingForIngest(ctx context.Context, limit int) ([]Object, error)
-	MarkProcessed(ctx context.Context, id uuid.UUID, title, extractedText string, metadataPatch map[string]any) error
+	MarkProcessed(ctx context.Context, id uuid.UUID, ext Extraction) error
 	MarkFailed(ctx context.Context, id uuid.UUID, errMsg string) error
-	ListUndreamedProcessed(ctx context.Context, userID string, limit int) ([]Object, error)
+	// ListUndreamed returns processed objects awaiting dreaming. Bulk imports are queued
+	// separately from things the user deliberately captured.
+	ListUndreamed(ctx context.Context, userID string, imported bool, limit int) ([]Object, error)
+	ListDreamedSince(ctx context.Context, userID string, since time.Time, limit int) ([]Object, error)
 	MarkDreamed(ctx context.Context, ids []uuid.UUID, status DreamStatus) error
 }
 

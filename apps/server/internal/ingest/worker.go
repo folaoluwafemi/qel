@@ -48,8 +48,15 @@ func (w *Worker) Run(ctx context.Context) {
 	defer ticker.Stop()
 
 	w.logger.Info("ingest_worker_started", "poll_interval", w.pollInterval.String(), "concurrency", w.concurrency)
+	if n, err := w.repo.RequeueInterrupted(ctx); err != nil {
+		w.logger.Error("ingest_requeue_failed", "err", err)
+	} else if n > 0 {
+		w.logger.Info("ingest_requeued_interrupted", "count", n)
+	}
 	for {
-		w.processOnce(ctx)
+		// Drain the queue before waiting, so a large import isn't throttled by the poll interval.
+		for ctx.Err() == nil && w.processOnce(ctx) {
+		}
 		select {
 		case <-ctx.Done():
 			w.logger.Info("ingest_worker_stopped")
@@ -60,16 +67,16 @@ func (w *Worker) Run(ctx context.Context) {
 	}
 }
 
-func (w *Worker) processOnce(ctx context.Context) {
+func (w *Worker) processOnce(ctx context.Context) bool {
 	jobs, err := w.repo.ClaimPendingForIngest(ctx, w.concurrency*2)
 	if err != nil {
 		if ctx.Err() == nil {
 			w.logger.Error("ingest_claim_failed", "err", err)
 		}
-		return
+		return false
 	}
 	if len(jobs) == 0 {
-		return
+		return false
 	}
 
 	sem := make(chan struct{}, w.concurrency)
@@ -81,16 +88,17 @@ func (w *Worker) processOnce(ctx context.Context) {
 			defer wg.Done()
 			defer func() { <-sem }()
 
-			jobCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+			jobCtx, cancel := context.WithTimeout(ctx, 6*time.Minute)
 			defer cancel()
 
 			res, err := w.extractor.Extract(jobCtx, item)
 			if err != nil {
 				w.logger.Warn("ingest_extract_failed", "object_id", item.ID, "modality", item.Modality, "err", err)
-				_ = w.repo.MarkFailed(ctx, item.ID, err.Error())
+				_ = w.repo.MarkFailed(context.WithoutCancel(ctx), item.ID, err.Error())
 				return
 			}
-			if err := w.repo.MarkProcessed(ctx, item.ID, res.Title, res.ExtractedText, res.MetadataPatch); err != nil {
+			if err := w.repo.MarkProcessed(ctx, item.ID, res); err != nil {
+				_ = w.repo.MarkFailed(context.WithoutCancel(ctx), item.ID, err.Error())
 				w.logger.Error("ingest_mark_processed_failed", "object_id", item.ID, "err", err)
 				return
 			}
@@ -98,4 +106,5 @@ func (w *Worker) processOnce(ctx context.Context) {
 		}(obj)
 	}
 	wg.Wait()
+	return true
 }
