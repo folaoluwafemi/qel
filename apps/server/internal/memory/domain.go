@@ -13,7 +13,7 @@ type MemoryItem struct {
 	Context    string    `json:"context"`
 	Timestamp  time.Time `json:"timestamp,omitempty"`
 	DocumentID string    `json:"document_id,omitempty"`
-	Tags       []string  `json:"tags,omitempty"`
+	Certainty  Certainty `json:"certainty,omitempty"`
 	// Entities are the people, projects, places and works named in Content. Hindsight stores
 	// our facts without its own extraction pass, so its graph search relies on these.
 	Entities []string `json:"entities,omitempty"`
@@ -32,11 +32,14 @@ func NormalizeContext(ctxLabel, fallback string) string {
 }
 
 type RecalledMemory struct {
-	ID         string `json:"id,omitempty"`
-	Text       string `json:"text"`
-	Type       string `json:"type,omitempty"`
-	Context    string `json:"context,omitempty"`
-	OccurredAt string `json:"occurred_start,omitempty"`
+	ID         string    `json:"id,omitempty"`
+	Text       string    `json:"text"`
+	Type       string    `json:"type,omitempty"`
+	Context    string    `json:"context,omitempty"`
+	OccurredAt string    `json:"occurred_start,omitempty"`
+	Certainty  Certainty `json:"certainty,omitempty"`
+	// ProofCount is how many separate facts a consolidated observation rests on.
+	ProofCount int    `json:"proof_count,omitempty"`
 	DocumentID string `json:"document_id,omitempty"`
 }
 

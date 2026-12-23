@@ -44,6 +44,7 @@ type Config struct {
 	IngestPollInterval time.Duration
 	IngestConcurrency  int
 	DreamInterval      time.Duration
+	ChatQuietPeriod    time.Duration // how long a chat rests before Qel learns from it
 	DreamBatchSize     int
 
 	// Nightly database dumps into object storage.
@@ -83,6 +84,7 @@ func Load() (Config, error) {
 		IngestPollInterval: envDuration("INGEST_POLL_INTERVAL", 5*time.Second),
 		IngestConcurrency:  envInt("INGEST_CONCURRENCY", 3),
 		DreamInterval:      envDuration("DREAM_INTERVAL", 30*time.Minute),
+		ChatQuietPeriod:    envDuration("CHAT_QUIET_PERIOD", 20*time.Minute),
 		DreamBatchSize:     envInt("DREAM_BATCH_SIZE", 20),
 
 		BackupInterval:    envDuration("BACKUP_INTERVAL", 24*time.Hour),

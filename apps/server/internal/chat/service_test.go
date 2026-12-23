@@ -14,9 +14,9 @@ import (
 )
 
 type fakeChatRepo struct {
-	convs   map[uuid.UUID]Conversation
-	msgs    map[uuid.UUID][]Message
-	wrapped bool
+	convs map[uuid.UUID]Conversation
+	msgs  map[uuid.UUID][]Message
+	docs  map[uuid.UUID][]string
 }
 
 func (f *fakeChatRepo) CreateConversation(_ context.Context, c Conversation) error {
@@ -36,8 +36,17 @@ func (f *fakeChatRepo) ListConversations(context.Context, string, int) ([]Conver
 func (f *fakeChatRepo) TouchConversation(context.Context, uuid.UUID, string, string) error {
 	return nil
 }
-func (f *fakeChatRepo) MarkConversationWrapped(context.Context, uuid.UUID) error {
-	f.wrapped = true
+func (f *fakeChatRepo) SetRemember(_ context.Context, _ string, id uuid.UUID, on bool) error {
+	c := f.convs[id]
+	c.Remember = on
+	f.convs[id] = c
+	return nil
+}
+func (f *fakeChatRepo) DocsToForget(context.Context, string) (map[uuid.UUID][]string, error) {
+	return f.docs, nil
+}
+func (f *fakeChatRepo) ForgotDoc(_ context.Context, id uuid.UUID, _ string) error {
+	delete(f.docs, id)
 	return nil
 }
 func (f *fakeChatRepo) AddMessage(_ context.Context, m Message) error {
@@ -49,8 +58,9 @@ func (f *fakeChatRepo) ListMessages(_ context.Context, id uuid.UUID, _ int) ([]M
 }
 
 type stubBank struct {
-	recalled []memory.RecalledMemory
-	retained []memory.MemoryItem
+	recalled  []memory.RecalledMemory
+	retained  []memory.MemoryItem
+	forgotten []string
 }
 
 func (s *stubBank) Health(context.Context) error { return nil }
@@ -64,7 +74,10 @@ func (s *stubBank) Recall(context.Context, string, int) ([]memory.RecalledMemory
 func (s *stubBank) Reflect(context.Context, string) (memory.Reflection, error) {
 	return memory.Reflection{}, nil
 }
-func (s *stubBank) Forget(context.Context, string) error { return nil }
+func (s *stubBank) Forget(_ context.Context, doc string) error {
+	s.forgotten = append(s.forgotten, doc)
+	return nil
+}
 
 type stubLLM struct {
 	reply        string
@@ -116,14 +129,6 @@ func TestSendMessageGroundsInRecallAndDoesNotAutoRetain(t *testing.T) {
 		t.Fatalf("expected recalled memory injected into system prompt")
 	}
 
-	// Explicit wrap-up retains one distilled fact.
-	summary, err := svc.WrapConversation(context.Background(), "owner", conv.ID)
-	if err != nil {
-		t.Fatalf("wrap conversation: %v", err)
-	}
-	if summary == "" || len(bank.retained) != 1 || !repo.wrapped {
-		t.Fatalf("expected explicit wrap to retain 1 fact, retained=%d wrapped=%v", len(bank.retained), repo.wrapped)
-	}
 	_ = vault.ModalityNote
 }
 
@@ -146,5 +151,34 @@ func TestRecentWithinKeepsNewest(t *testing.T) {
 	h := []Message{{Content: "aaaa"}, {Content: "bb"}, {Content: "cc"}}
 	if got := recentWithin(h, 5); len(got) != 2 || got[0].Content != "bb" {
 		t.Fatalf("got %+v", got)
+	}
+}
+
+func TestOptingOutForgetsWhatWasLearned(t *testing.T) {
+	id := uuid.New()
+	doc := MemoryDocID(id, 0)
+	repo := &fakeChatRepo{convs: map[uuid.UUID]Conversation{id: {ID: id, Remember: true}}, docs: map[uuid.UUID][]string{id: {doc}}}
+	bank := &stubBank{}
+	svc := NewService(repo, nil, bank, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	conv, err := svc.SetRemember(context.Background(), "owner", id, false)
+	if err != nil || conv.Remember || len(bank.forgotten) != 1 || bank.forgotten[0] != doc {
+		t.Fatalf("conv=%+v err=%v forgotten=%v", conv, err, bank.forgotten)
+	}
+}
+
+func TestMemoriesReachTheModelWithTheirCertainty(t *testing.T) {
+	conv := uuid.New()
+	bank := &stubBank{recalled: []memory.RecalledMemory{
+		{Text: "Studio is burnt orange.", Certainty: memory.Stated, DocumentID: MemoryDocID(conv, 4)},
+		{Text: "Likes warm rooms.", Certainty: memory.Inferred, ProofCount: 6},
+	}}
+	sources, block := NewService(nil, nil, bank, nil, slog.New(slog.NewTextHandler(io.Discard, nil))).retrieve(context.Background(), "owner", "studio")
+	for _, want := range []string{"the user said this", "your guess from their behaviour, never said by them; seen 6 times"} {
+		if !strings.Contains(block, want) {
+			t.Errorf("missing %q in %s", want, block)
+		}
+	}
+	if sources[0].ConversationID != conv.String() || sources[0].DocumentID != "" || sources[1].ProofCount != 6 {
+		t.Fatalf("citations: %+v", sources)
 	}
 }

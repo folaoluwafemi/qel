@@ -86,12 +86,12 @@ func main() {
 	ingestWorker := ingest.NewWorker(vaultRepo, extractor, logger, cfg.IngestPollInterval, cfg.IngestConcurrency)
 	ingestHandler := ingest.NewHandler(vaultSvc, ingestWorker, cfg.DefaultUserID)
 
+	chatRepo := chat.NewPostgresRepo(pool)
 	dreamRepo := dream.NewPostgresRepo(pool)
-	dreamSvc := dream.NewService(dreamRepo, vaultRepo, bank, aiClient, cfg.DreamBatchSize, logger)
-	dreamScheduler := dream.NewScheduler(dreamSvc, cfg.DefaultUserID, cfg.DreamInterval, logger)
+	dreamSvc := dream.NewService(dreamRepo, vaultRepo, bank, chatRepo, aiClient, cfg.DreamBatchSize, logger)
+	dreamScheduler := dream.NewScheduler(dreamSvc, cfg.DefaultUserID, cfg.DreamInterval, cfg.ChatQuietPeriod, logger)
 	dreamHandler := dream.NewHandler(dreamSvc, cfg.DefaultUserID)
 
-	chatRepo := chat.NewPostgresRepo(pool)
 	chatSvc := chat.NewService(chatRepo, vaultRepo, bank, aiClient, logger)
 	chatHandler := chat.NewHandler(chatSvc, cfg.DefaultUserID)
 

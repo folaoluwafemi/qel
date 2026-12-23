@@ -5,12 +5,13 @@ import (
 	"errors"
 	"time"
 
+	"github.com/folabuilds/qel/server/internal/memory"
 	"github.com/google/uuid"
 )
 
 var (
 	ErrConversationNotFound = errors.New("conversation not found")
-	ErrEmptyMessage         = errors.New("nothing to send or save yet")
+	ErrEmptyMessage         = errors.New("message is empty")
 )
 
 type Citation struct {
@@ -20,6 +21,10 @@ type Citation struct {
 	Title      string `json:"title,omitempty"`
 	Snippet    string `json:"snippet"`
 	URL        string `json:"url,omitempty"`
+	// ConversationID is set instead of DocumentID when the memory came from a chat.
+	ConversationID string           `json:"conversation_id,omitempty"`
+	Certainty      memory.Certainty `json:"certainty,omitempty"`
+	ProofCount     int              `json:"proof_count,omitempty"`
 }
 
 type Conversation struct {
@@ -28,6 +33,7 @@ type Conversation struct {
 	Title              string     `json:"title"`
 	LastMessagePreview string     `json:"last_message_preview"`
 	LastDreamedAt      *time.Time `json:"last_dreamed_at,omitempty"`
+	Remember           bool       `json:"remember"`
 	CreatedAt          time.Time  `json:"created_at"`
 	UpdatedAt          time.Time  `json:"updated_at"`
 }
@@ -40,6 +46,7 @@ type Message struct {
 	Citations      []Citation `json:"citations"`
 	RecalledCount  int        `json:"recalled_count"`
 	CreatedAt      time.Time  `json:"created_at"`
+	Seq            int64      `json:"-"` // insert order; the chat memory cursor
 }
 
 type Repository interface {
@@ -47,7 +54,9 @@ type Repository interface {
 	GetConversation(ctx context.Context, userID string, id uuid.UUID) (Conversation, error)
 	ListConversations(ctx context.Context, userID string, limit int) ([]Conversation, error)
 	TouchConversation(ctx context.Context, id uuid.UUID, title, preview string) error
-	MarkConversationWrapped(ctx context.Context, id uuid.UUID) error
+	SetRemember(ctx context.Context, userID string, id uuid.UUID, remember bool) error
+	DocsToForget(ctx context.Context, userID string) (map[uuid.UUID][]string, error)
+	ForgotDoc(ctx context.Context, id uuid.UUID, documentID string) error
 	AddMessage(ctx context.Context, m Message) error
 	ListMessages(ctx context.Context, conversationID uuid.UUID, limit int) ([]Message, error)
 }

@@ -92,3 +92,33 @@ func TestHindsightClientOperations(t *testing.T) {
 		t.Fatalf("expected non-empty reflection text")
 	}
 }
+
+func TestCertaintySurvivesRetainAndRecall(t *testing.T) {
+	var sent map[string]any
+	c := NewHindsightClient("http://h", "qel", "")
+	c.http = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Path == "/v1/default/banks/qel/memories" {
+			_ = json.NewDecoder(r.Body).Decode(&sent)
+		}
+		return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(bytes.NewBufferString(`{
+			"results":[
+				{"id":"o","text":"Likes warm rooms","tags":["certainty:inferred"],"proof_count":3,"source_fact_ids":["a","b"]},
+				{"id":"x","text":"Old","tags":null}],
+			"source_facts":{
+				"a":{"id":"a","text":"","document_id":"old","occurred_start":"2026-01-01"},
+				"b":{"id":"b","text":"","document_id":"new","mentioned_at":"2026-05-01"}}}`))}, nil
+	})}
+	if err := c.Retain(context.Background(), []MemoryItem{{Content: "x", Context: "c", Certainty: "nonsense"}}); err != nil {
+		t.Fatal(err)
+	}
+	if tags := sent["items"].([]any)[0].(map[string]any)["tags"].([]any); len(tags) != 1 || tags[0] != "certainty:inferred" {
+		t.Fatalf("an unknown label must weaken to inferred and be the only tag, got %v", tags)
+	}
+	got, err := c.Recall(context.Background(), "q", 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got[0].Certainty != Inferred || got[0].ProofCount != 3 || got[0].DocumentID != "new" || got[0].OccurredAt != "2026-05-01" || got[1].Certainty != "" {
+		t.Fatalf("got %+v", got)
+	}
+}

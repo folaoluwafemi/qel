@@ -134,7 +134,7 @@ func TestDreamCycleNoopWhenEmpty(t *testing.T) {
 	bank := &fakeBank{}
 	dRepo := &fakeDreamRepo{}
 
-	svc := NewService(dRepo, vRepo, bank, nil, 10, logger)
+	svc := NewService(dRepo, vRepo, bank, nil, nil, 10, logger)
 	run, brief, err := svc.RunCycle(context.Background(), "owner", true)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -161,7 +161,7 @@ func TestDreamCycleRetainsBatchAndCreatesBrief(t *testing.T) {
 	bank := &fakeBank{reflect: "Key thread: Qel v1 is converging on Go + Hindsight."}
 	dRepo := &fakeDreamRepo{}
 
-	svc := NewService(dRepo, vRepo, bank, nil, 10, logger)
+	svc := NewService(dRepo, vRepo, bank, nil, nil, 10, logger)
 	run, brief, err := svc.RunCycle(context.Background(), "owner", true)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -189,7 +189,7 @@ func notes(n int) []vault.Object {
 }
 
 func newTestService(v *fakeVaultRepo, bank *fakeBank, ai llm.Client) *Service {
-	return NewService(&fakeDreamRepo{}, v, bank, ai, 8, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	return NewService(&fakeDreamRepo{}, v, bank, nil, ai, 8, slog.New(slog.NewTextHandler(io.Discard, nil)))
 }
 
 func TestProviderFailureLeavesObjectsQueued(t *testing.T) {

@@ -33,11 +33,11 @@ func (r *PostgresRepo) CreateConversation(ctx context.Context, c Conversation) e
 func (r *PostgresRepo) GetConversation(ctx context.Context, userID string, id uuid.UUID) (Conversation, error) {
 	var c Conversation
 	err := r.pool.QueryRow(ctx, `
-		SELECT id, user_id, title, last_message_preview, last_dreamed_at, created_at, updated_at
+		SELECT id, user_id, title, last_message_preview, last_dreamed_at, remember, created_at, updated_at
 		FROM conversations
 		WHERE id = $1 AND user_id = $2
 	`, id, userID).Scan(
-		&c.ID, &c.UserID, &c.Title, &c.LastMessagePreview, &c.LastDreamedAt, &c.CreatedAt, &c.UpdatedAt,
+		&c.ID, &c.UserID, &c.Title, &c.LastMessagePreview, &c.LastDreamedAt, &c.Remember, &c.CreatedAt, &c.UpdatedAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -53,7 +53,7 @@ func (r *PostgresRepo) ListConversations(ctx context.Context, userID string, lim
 		limit = 20
 	}
 	rows, err := r.pool.Query(ctx, `
-		SELECT id, user_id, title, last_message_preview, last_dreamed_at, created_at, updated_at
+		SELECT id, user_id, title, last_message_preview, last_dreamed_at, remember, created_at, updated_at
 		FROM conversations
 		WHERE user_id = $1
 		ORDER BY updated_at DESC
@@ -68,7 +68,7 @@ func (r *PostgresRepo) ListConversations(ctx context.Context, userID string, lim
 	for rows.Next() {
 		var c Conversation
 		if err := rows.Scan(
-			&c.ID, &c.UserID, &c.Title, &c.LastMessagePreview, &c.LastDreamedAt, &c.CreatedAt, &c.UpdatedAt,
+			&c.ID, &c.UserID, &c.Title, &c.LastMessagePreview, &c.LastDreamedAt, &c.Remember, &c.CreatedAt, &c.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -88,18 +88,6 @@ func (r *PostgresRepo) TouchConversation(ctx context.Context, id uuid.UUID, titl
 	`, id, title, preview)
 	if err != nil {
 		return fmt.Errorf("touch conversation: %w", err)
-	}
-	return nil
-}
-
-func (r *PostgresRepo) MarkConversationWrapped(ctx context.Context, id uuid.UUID) error {
-	_, err := r.pool.Exec(ctx, `
-		UPDATE conversations
-		SET last_dreamed_at = NOW()
-		WHERE id = $1
-	`, id)
-	if err != nil {
-		return fmt.Errorf("mark conversation wrapped: %w", err)
 	}
 	return nil
 }
@@ -126,13 +114,13 @@ func (r *PostgresRepo) ListMessages(ctx context.Context, conversationID uuid.UUI
 	}
 	rows, err := r.pool.Query(ctx, `
 		SELECT * FROM (
-			SELECT id, conversation_id, role, content, citations, recalled_count, created_at
+			SELECT id, conversation_id, role, content, citations, recalled_count, created_at, seq
 			FROM messages
 			WHERE conversation_id = $1
-			ORDER BY created_at DESC
+			ORDER BY seq DESC
 			LIMIT $2
 		) latest
-		ORDER BY created_at ASC
+		ORDER BY seq ASC
 	`, conversationID, limit)
 	if err != nil {
 		return nil, fmt.Errorf("list messages: %w", err)
@@ -144,7 +132,7 @@ func (r *PostgresRepo) ListMessages(ctx context.Context, conversationID uuid.UUI
 		var m Message
 		var citRaw []byte
 		if err := rows.Scan(
-			&m.ID, &m.ConversationID, &m.Role, &m.Content, &citRaw, &m.RecalledCount, &m.CreatedAt,
+			&m.ID, &m.ConversationID, &m.Role, &m.Content, &citRaw, &m.RecalledCount, &m.CreatedAt, &m.Seq,
 		); err != nil {
 			return nil, err
 		}

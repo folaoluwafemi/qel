@@ -17,10 +17,11 @@ type Scheduler struct {
 	svc      *Service
 	userID   string
 	interval time.Duration
+	quiet    time.Duration
 	logger   *slog.Logger
 }
 
-func NewScheduler(svc *Service, userID string, interval time.Duration, logger *slog.Logger) *Scheduler {
+func NewScheduler(svc *Service, userID string, interval, chatQuiet time.Duration, logger *slog.Logger) *Scheduler {
 	if interval <= 0 {
 		interval = 30 * time.Minute
 	}
@@ -28,6 +29,7 @@ func NewScheduler(svc *Service, userID string, interval time.Duration, logger *s
 		svc:      svc,
 		userID:   userID,
 		interval: interval,
+		quiet:    chatQuiet,
 		logger:   logger,
 	}
 }
@@ -35,6 +37,9 @@ func NewScheduler(svc *Service, userID string, interval time.Duration, logger *s
 func (sc *Scheduler) Run(ctx context.Context) {
 	ticker := time.NewTicker(sc.interval)
 	defer ticker.Stop()
+	// Finding nothing to do is one cheap query, so finished chats are picked up promptly.
+	chatTicker := time.NewTicker(max(sc.quiet/4, time.Second))
+	defer chatTicker.Stop()
 
 	sc.logger.Info("dream_scheduler_started", "interval", sc.interval.String())
 	for {
@@ -42,6 +47,12 @@ func (sc *Scheduler) Run(ctx context.Context) {
 		case <-ctx.Done():
 			sc.logger.Info("dream_scheduler_stopped")
 			return
+		case <-chatTicker.C:
+			chatCtx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+			if err := sc.svc.RememberChats(chatCtx, sc.userID, sc.quiet); err != nil && !errors.Is(err, ErrBusy) {
+				sc.logger.Error("chat_memory_failed", "err", err)
+			}
+			cancel()
 		case <-ticker.C:
 			sc.tick(ctx)
 		}

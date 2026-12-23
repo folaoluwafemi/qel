@@ -24,7 +24,12 @@ const (
 
 const systemPrompt = `You are Qel, a calm, sharp personal cognitive partner.
 Ground your response in the user's actual references, taste and history when the sources below are relevant, and cite each one you use inline as [n]. Never invent a source or cite one you did not use. If the sources do not cover the question, say so plainly.
-If a memory conflicts with what the user is saying right now, surface the tension honestly instead of guessing silently.
+Memories say how they are known. Let your wording match, and never sound surer than the note:
+- the user said this: say it plainly as theirs ("you decided", "you told me").
+- only leaning: keep it open ("you were leaning towards").
+- something they saved: credit the item ("the lease you saved says"), not the user.
+- your guess: say so ("I get the sense that"). Being seen several times makes a guess stronger, but it is still a guess.
+If two memories disagree, or a memory disagrees with what the user is saying now, show both with their dates and ask which holds. Never quietly pick one.
 Keep responses clear, direct, and thoughtfully structured. Use plain markdown without tables.`
 
 type Service struct {
@@ -52,6 +57,7 @@ func (s *Service) CreateConversation(ctx context.Context, userID, title string) 
 	}
 	now := time.Now().UTC()
 	conv := Conversation{
+		Remember:  true,
 		ID:        uuid.New(),
 		UserID:    userID,
 		Title:     title,
@@ -166,13 +172,15 @@ func (s *Service) retrieve(ctx context.Context, userID, query string) ([]Citatio
 			s.logger.Warn("chat_hindsight_recall_failed", "err", err)
 		}
 		for _, m := range recalled {
-			c := Citation{Index: len(sources) + 1, Source: "hindsight", DocumentID: m.DocumentID, Title: m.Context, Snippet: textx.Truncate(m.Text, 240)}
-			sources = append(sources, c)
-			when := ""
-			if len(m.OccurredAt) >= 10 {
-				when = ", " + m.OccurredAt[:10]
+			c := Citation{
+				Index: len(sources) + 1, Source: "hindsight", DocumentID: m.DocumentID, Title: m.Context,
+				Snippet: textx.Truncate(m.Text, 240), Certainty: m.Certainty, ProofCount: m.ProofCount,
 			}
-			fmt.Fprintf(&block, "[%d] (memory%s) %s\n", c.Index, when, textx.Truncate(m.Text, 600))
+			if conv := conversationFromDoc(m.DocumentID); conv != "" {
+				c.DocumentID, c.ConversationID = "", conv
+			}
+			sources = append(sources, c)
+			fmt.Fprintf(&block, "[%d] (memory: %s) %s\n", c.Index, certaintyNote(m), textx.Truncate(m.Text, 600))
 		}
 	}
 	if s.vaultRepo != nil {
@@ -236,51 +244,54 @@ func recentWithin(history []Message, budget int) []Message {
 	return history[start:]
 }
 
-// WrapConversation explicitly distills a finished conversation into 1 durable status fact
-// in Hindsight (following the "save one short fact at wrap-up, never auto-capture every turn" rule).
-func (s *Service) WrapConversation(ctx context.Context, userID string, conversationID uuid.UUID) (string, error) {
-	conv, msgs, err := s.GetConversationWithMessages(ctx, userID, conversationID)
+// SetRemember turns memory for one conversation on or off. Turning it off also forgets what was
+// already learned from it. Anything that can't be deleted right now is retried by the dreamer.
+func (s *Service) SetRemember(ctx context.Context, userID string, id uuid.UUID, remember bool) (Conversation, error) {
+	if err := s.repo.SetRemember(ctx, userID, id, remember); err != nil {
+		return Conversation{}, err
+	}
+	if !remember {
+		if err := s.forget(ctx, userID, id); err != nil {
+			s.logger.Warn("chat_forget_deferred", "conversation_id", id, "err", err)
+		}
+	}
+	return s.repo.GetConversation(ctx, userID, id)
+}
+
+func (s *Service) forget(ctx context.Context, userID string, id uuid.UUID) error {
+	pending, err := s.repo.DocsToForget(ctx, userID)
 	if err != nil {
-		return "", err
+		return err
 	}
-	if len(msgs) == 0 {
-		return "", ErrEmptyMessage
+	for _, doc := range pending[id] {
+		if err := s.bank.Forget(ctx, doc); err != nil {
+			return err
+		}
+		if err := s.repo.ForgotDoc(ctx, id, doc); err != nil {
+			return err
+		}
 	}
+	return nil
+}
 
-	var transcript strings.Builder
-	for _, m := range msgs {
-		fmt.Fprintf(&transcript, "%s: %s\n", strings.ToUpper(m.Role), textx.Truncate(m.Content, 800))
+// certaintyNote tells the model how a memory is known, in words it can act on.
+func certaintyNote(m memory.RecalledMemory) string {
+	note := "how this is known was not recorded"
+	switch m.Certainty {
+	case memory.Stated:
+		note = "the user said this"
+	case memory.Tentative:
+		note = "the user was only leaning this way"
+	case memory.Sourced:
+		note = "from something the user saved, not their own words"
+	case memory.Inferred:
+		note = "your guess from their behaviour, never said by them"
 	}
-
-	summary, err := s.llm.Complete(ctx, llm.CompletionRequest{
-		Model: s.llm.DreamModel(),
-		Messages: []llm.Message{
-			{
-				Role:    "system",
-				Content: "Distill this conversation into ONE concise durable memory note (2 to 4 sentences) capturing concrete decisions, shifts in thinking, preferences, or next steps. Skip filler.",
-			},
-			{
-				Role:    "user",
-				Content: textx.Cut(transcript.String(), 16000),
-			},
-		},
-		Temperature: 0.2,
-	})
-	if err != nil {
-		return "", fmt.Errorf("summarize conversation for wrap-up: %w", err)
+	if m.ProofCount > 1 {
+		note += fmt.Sprintf("; seen %d times", m.ProofCount)
 	}
-
-	ctxLabel := memory.NormalizeContext("conversation:"+conv.Title, "conversation:qel-chat")
-	if err := s.bank.Retain(ctx, []memory.MemoryItem{{
-		Content:    summary,
-		Context:    ctxLabel,
-		Timestamp:  time.Now().UTC(),
-		DocumentID: conv.ID.String(),
-		Tags:       []string{"conversation_wrap"},
-	}}); err != nil {
-		return "", fmt.Errorf("retain wrap-up fact: %w", err)
+	if len(m.OccurredAt) >= 10 {
+		note += "; " + m.OccurredAt[:10]
 	}
-
-	_ = s.repo.MarkConversationWrapped(ctx, conv.ID)
-	return summary, nil
+	return note
 }

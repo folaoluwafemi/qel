@@ -79,7 +79,7 @@ func (c *HindsightClient) Retain(ctx context.Context, items []MemoryItem) error 
 			Content:    content,
 			Context:    NormalizeContext(it.Context, "qel:vault-item"),
 			DocumentID: it.DocumentID,
-			Tags:       it.Tags,
+			Tags:       []string{certaintyTag + string(ParseCertainty(string(it.Certainty)))},
 		}
 		for _, e := range it.Entities {
 			if e = strings.TrimSpace(e); e != "" {
@@ -117,18 +117,58 @@ func (c *HindsightClient) Recall(ctx context.Context, query string, maxTokens in
 		"query":      query,
 		"budget":     "mid",
 		"max_tokens": maxTokens,
+		// A merged observation replaces the raw facts it came from; asking for those facts
+		// recovers the document and date the observation itself does not carry.
+		"prefer_observations": true,
+		"include":             map[string]any{"source_facts": map[string]any{}},
 	})
 	if err != nil {
 		return nil, err
 	}
 
+	type wireResult struct {
+		RecalledMemory
+		MentionedAt   string   `json:"mentioned_at"`
+		Tags          []string `json:"tags"`
+		SourceFactIDs []string `json:"source_fact_ids"`
+	}
 	var parsed struct {
-		Results []RecalledMemory `json:"results"`
+		Results     []wireResult          `json:"results"`
+		SourceFacts map[string]wireResult `json:"source_facts"`
 	}
 	if err := json.Unmarshal(raw, &parsed); err != nil {
 		return nil, fmt.Errorf("decode hindsight recall: %w", err)
 	}
-	return parsed.Results, nil
+	out := make([]RecalledMemory, 0, len(parsed.Results))
+	for _, r := range parsed.Results {
+		m := r.RecalledMemory
+		m.Certainty = certaintyFromTags(r.Tags)
+		if m.OccurredAt == "" {
+			m.OccurredAt = r.MentionedAt
+		}
+		// Point an observation at its most recent evidence.
+		if m.DocumentID == "" {
+			latest := ""
+			for _, id := range r.SourceFactIDs {
+				src, ok := parsed.SourceFacts[id]
+				if !ok {
+					continue
+				}
+				when := src.OccurredAt
+				if when == "" {
+					when = src.MentionedAt
+				}
+				if m.DocumentID == "" || when > latest {
+					latest, m.DocumentID = when, src.DocumentID
+					if when != "" {
+						m.OccurredAt = when
+					}
+				}
+			}
+		}
+		out = append(out, m)
+	}
+	return out, nil
 }
 
 func (c *HindsightClient) Reflect(ctx context.Context, query string) (Reflection, error) {

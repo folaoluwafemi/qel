@@ -24,7 +24,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/conversations", h.handleList)
 	mux.HandleFunc("GET /api/v1/conversations/{id}", h.handleGet)
 	mux.HandleFunc("POST /api/v1/conversations/{id}/messages", h.handleSendMessage)
-	mux.HandleFunc("POST /api/v1/conversations/{id}/wrap", h.handleWrap)
+	mux.HandleFunc("PATCH /api/v1/conversations/{id}", h.handleUpdate)
 }
 
 func (h *Handler) handleCreate(w http.ResponseWriter, r *http.Request) {
@@ -120,19 +120,27 @@ func writeTurnError(w http.ResponseWriter, err error) {
 	}
 }
 
-func (h *Handler) handleWrap(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) handleUpdate(w http.ResponseWriter, r *http.Request) {
 	id, err := uuid.Parse(r.PathValue("id"))
 	if err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid conversation id")
 		return
 	}
-	summary, err := h.svc.WrapConversation(r.Context(), httpx.UserID(r.Context(), h.defaultUserID), id)
-	if err != nil {
-		writeTurnError(w, err)
+	var req struct {
+		Remember *bool `json:"remember"`
+	}
+	if err := httpx.DecodeJSON(r, &req, 1<<16); err != nil || req.Remember == nil {
+		httpx.WriteError(w, http.StatusBadRequest, "remember must be true or false")
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, map[string]any{
-		"status":  "wrapped",
-		"summary": summary,
-	})
+	conv, err := h.svc.SetRemember(r.Context(), httpx.UserID(r.Context(), h.defaultUserID), id, *req.Remember)
+	if err != nil {
+		if errors.Is(err, ErrConversationNotFound) {
+			httpx.WriteError(w, http.StatusNotFound, "conversation not found")
+			return
+		}
+		httpx.WriteError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"conversation": conv})
 }
