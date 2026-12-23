@@ -62,6 +62,8 @@
 8. **"Configured" is not "working".** `/health` exercises storage, Hindsight, and the Gemini and Groq model names, and reports `degraded` if any fails.
 9. **Single owner in v1.** One API key, one user, one bank. Identity is never taken from a request header.
 10. **Pin image versions.** Hindsight owns its own schema, so upgrades are deliberate.
+11. **Qel learns from the user's words, never its own.** Every fact taken from a chat must quote the user's message, and the server drops any that doesn't.
+12. **Never sound surer than the evidence.** Every fact carries how it is known, and unknown labels count as guesses.
 
 ---
 
@@ -102,6 +104,29 @@ PDFs and web pages are read by local tools and cost nothing. **Development runs 
 - **Imports dream as patterns.** 150 history items become one compact prompt looking for recurring taste, so a 10,000-video Takeout costs about 70 requests rather than thousands.
 - **Briefs** are written at most once a day, when at least 3 new captures have been dreamed, or on demand.
 
+### Learning from chats
+
+Chats are remembered automatically; there is no save button.
+
+- Once a chat has been quiet for 20 minutes (`CHAT_QUIET_PERIOD`), the dreamer reads what is new since last time, in about one model request. If the chat resumes, only the new part is read next.
+- The cursor is an insert-ordered sequence (`messages.seq`), so a message that arrives mid-pass is never skipped.
+- Each pass writes its own Hindsight document, `chat:<conversation>:<cursor>`, because reusing a document id replaces what was there.
+- **"Don't remember this"** in a chat stops learning from it and forgets what it already taught. Turning it back on relearns the whole chat.
+
+### How sure Qel is
+
+| Label | Meaning | How chat words it |
+|---|---|---|
+| `stated` | The user said it plainly | "You decided..." |
+| `tentative` | They were leaning or considering | "You were leaning towards..." |
+| `sourced` | Something they saved says it | "The lease you saved says..." |
+| `inferred` | Worked out from behaviour | "I get the sense that..." |
+
+- The server caps the label by its source: bulk imports are always `inferred`, and a saved item with no words from the user can't be `stated`.
+- The label is stored as the **only** Hindsight tag. Tags survive when facts are merged and metadata does not. Hindsight merges only facts with identical tags, so guesses add up with guesses and never blend into what the user said.
+- `proof_count` is how many facts a merged memory rests on. It makes a guess stronger, not a statement. It depends on Hindsight's background merge, which can lag on a free model tier.
+- When memories disagree, chat shows both with dates and asks. Hindsight's `scores` are search relevance, not certainty, and are not used here.
+
 ## 6. Failure and Recovery
 
 - Extraction retries after 1, 4 and 16 minutes, then marks the object `failed`; the original is always kept and can be retried from the reader.
@@ -111,7 +136,7 @@ PDFs and web pages are read by local tools and cost nothing. **Development runs 
 
 ## 7. Client Surfaces
 
-- **Web shell** (`/app`): home, capture (text, link, file, voice), chat with citations, library search, reader, briefs, imports. Unlocks with the API key, stored only on that device.
+- **Web shell** (`/app`): home, capture (text, link, file, voice), chat with citations and certainty labels, library search, reader, briefs, imports. Unlocks with the API key, stored only on that device.
 - **Browser extension:** page, link, selection and image capture. The canvas new tab is disabled while the board is parked.
 
 ## 8. Not in v1
