@@ -114,7 +114,7 @@ export function Chat({ id }: { id: string }) {
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
-  const [wrap, setWrap] = useState<"idle" | "busy" | "done">("idle");
+  const [switching, setSwitching] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   const messages = data?.messages ?? [];
 
@@ -132,7 +132,6 @@ export function Chat({ id }: { id: string }) {
         conversation: d.messages.length ? d.conversation : { ...d.conversation, title: content.slice(0, 56) },
         messages: [...d.messages, turn.user_message, turn.assistant_message],
       });
-      setWrap("idle");
     } catch (e) {
       setFailure(messageOf(e));
       setDraft((d) => d || content); // give the words back, never lose them
@@ -141,29 +140,33 @@ export function Chat({ id }: { id: string }) {
     }
   }
 
-  async function remember() {
-    setWrap("busy");
+  async function setRemember(remember: boolean) {
+    setSwitching(true);
     setFailure(null);
     try {
-      await api.wrap(id);
-      setWrap("done");
+      const conversation = await api.setRemember(id, remember);
+      setData((d) => d && { ...d, conversation });
     } catch (e) {
       setFailure(messageOf(e));
-      setWrap("idle");
+    } finally {
+      setSwitching(false);
     }
   }
+
+  const remembers = data?.conversation.remember ?? true;
 
   return (
     <main className="qs-page qs-narrow qs-chat">
       <TopBar title={data?.conversation.title === "New conversation" ? "" : data?.conversation.title ?? ""}>
-        {messages.length > 0 && (
-          <button type="button" className="qs-pill" disabled={wrap !== "idle"} onClick={() => void remember()}>
-            {wrap === "done" ? "Remembered" : wrap === "busy" ? "Remembering" : "Remember this"}
+        {data && (
+          <button type="button" className="qs-pill" disabled={switching} onClick={() => void setRemember(!remembers)}>
+            {remembers ? "Don’t remember this" : "Remember this again"}
           </button>
         )}
       </TopBar>
       <div className="qs-thread">
         {error && <Notice retry={reload}>{error}</Notice>}
+        {!remembers && <p className="qs-meta qs-offrecord" role="status">Off the record. Qel won&rsquo;t learn from this chat, and has forgotten anything it learned here.</p>}
         {data && !messages.length && !pending && <p className="qs-chat-open">Start anywhere. Qel answers from what you&rsquo;ve kept, and shows you where it looked.</p>}
         {messages.map((m) => (m.role === "user" ? <p key={m.id} className="qs-said">{m.content}</p> : <Reply key={m.id} message={m} />))}
         {pending && <><p className="qs-said">{pending}</p><p className="qs-thinking" role="status">Looking through what you&rsquo;ve kept</p></>}
@@ -193,13 +196,23 @@ function Reply({ message }: { message: Message }) {
   );
 }
 
+const CERTAINTY: Record<NonNullable<Citation["certainty"]>, string> = {
+  stated: "You said this",
+  tentative: "You were leaning this way",
+  sourced: "From something you kept",
+  inferred: "Qel’s guess",
+};
+
 function Source({ citation: c }: { citation: Citation }) {
+  const times = (c.proof_count ?? 0) > 1 ? `, seen ${c.proof_count} times` : "";
+  const link = c.conversation_id
+    ? <a href={`#/chat/${c.conversation_id}`}>Open the chat</a>
+    : c.document_id && <a href={`#/object/${c.document_id}`}>{c.source === "vault" ? `Open ${c.title || "original"}` : "Open original"}</a>;
   return (
     <aside className="qs-source">
+      {c.source === "hindsight" && <span>{c.certainty ? CERTAINTY[c.certainty] : "From memory"}{times}</span>}
       <p>{c.snippet}</p>
-      {c.source === "vault" && c.document_id
-        ? <a href={`#/object/${c.document_id}`}>Open {c.title || "original"}</a>
-        : <span>From memory{c.document_id && <> · <a href={`#/object/${c.document_id}`}>Open original</a></>}</span>}
+      {link}
     </aside>
   );
 }

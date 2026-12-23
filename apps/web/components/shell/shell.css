@@ -78,6 +78,7 @@ a.qs-row:hover .qs-row-title { color: var(--orange-deep); }
 .qs-chat { display: flex; flex-direction: column; min-height: 100dvh; padding-bottom: 0; }
 .qs-chat .qs-top { position: sticky; top: 0; z-index: 2; background: var(--paper); margin: -24px 0 12px; padding: 16px 0; }
 .qs-thread { flex: 1; display: flex; flex-direction: column; gap: 28px; padding-bottom: 32px; }
+.qs-offrecord { margin: 0; }
 .qs-chat-open { font-family: var(--font-serif), Georgia, serif; font-size: 28px; line-height: 1.25; max-width: 22ch; margin-top: 8vh; }
 .qs-said { align-self: flex-end; max-width: 85%; padding: 12px 18px; border-radius: 20px 20px 4px 20px; background: var(--stone); white-space: pre-wrap; overflow-wrap: anywhere; }
 .qs-thinking { color: var(--mute); animation: qs-breathe 1.6s ease-in-out infinite alternate; }

@@ -27,6 +27,7 @@ export interface Conversation {
   title: string;
   last_message_preview: string;
   last_dreamed_at?: string;
+  remember: boolean;
   updated_at: string;
 }
 
@@ -34,6 +35,10 @@ export interface Citation {
   index: number;
   source: "hindsight" | "vault";
   document_id?: string;
+  /** Set instead of document_id when the memory came from a chat. */
+  conversation_id?: string;
+  certainty?: "stated" | "tentative" | "sourced" | "inferred";
+  proof_count?: number;
   title?: string;
   snippet: string;
   url?: string;
@@ -144,7 +149,8 @@ export const api = {
   conversation: (id: string) => request<{ conversation: Conversation; messages: Message[] }>(`/api/v1/conversations/${id}`),
   send: (id: string, content: string) =>
     post<{ user_message: Message; assistant_message: Message }>(`/api/v1/conversations/${id}/messages`, { content }),
-  wrap: (id: string) => post<{ summary: string }>(`/api/v1/conversations/${id}/wrap`),
+  setRemember: (id: string, remember: boolean) =>
+    request<{ conversation: Conversation }>(`/api/v1/conversations/${id}`, { method: "PATCH", body: JSON.stringify({ remember }) }).then((r) => r.conversation),
 
   briefs: () => request<{ briefs: Brief[] }>("/api/v1/briefs?limit=50").then((r) => r.briefs),
   brief: (id: string) => request<{ brief: Brief }>(`/api/v1/briefs/${id}`).then((r) => r.brief),
