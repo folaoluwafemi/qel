@@ -2,11 +2,14 @@ import { defineConfig } from "wxt";
 
 export default defineConfig({
   extensionApi: "chrome",
+  // The canvas new tab is parked for v2 (docs/V1_ARCHITECTURE.md). Add "newtab" to bring it back.
+  filterEntrypoints: ["background", "popup"],
   manifest: {
     name: "Qel — Knowledge Meets Agency",
-    description: "Personal Cognitive OS: Omni-capture from anywhere on the web & 2D Infinite Thinking Canvas.",
+    description: "Keep pages, selections and images in your private Qel vault.",
     version: "0.1.0",
     permissions: ["activeTab", "storage", "contextMenus"],
+    host_permissions: ["https://qel-api.folabuilds.com/*"],
     commands: {
       capture_page: {
         suggested_key: {
@@ -15,9 +18,6 @@ export default defineConfig({
         },
         description: "Quick capture current tab or selection to Qel",
       },
-    },
-    chrome_url_overrides: {
-      newtab: "entrypoints/newtab/index.html",
     },
   },
 });

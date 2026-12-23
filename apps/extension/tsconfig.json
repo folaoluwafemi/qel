@@ -4,7 +4,7 @@
     "rootDir": ".",
     "jsx": "react-jsx",
     "moduleResolution": "Bundler",
-    "types": ["wxt/client"]
+    "types": ["wxt/client", "chrome"]
   },
   "include": ["**/*.ts", "**/*.tsx", ".wxt/types/**/*.d.ts"]
 }

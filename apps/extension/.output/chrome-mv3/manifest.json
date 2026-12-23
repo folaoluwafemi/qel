@@ -1,1 +1,43 @@
-{"manifest_version":3,"name":"Qel — Knowledge Meets Agency","description":"Personal Cognitive OS: Omni-capture from anywhere on the web & 2D Infinite Thinking Canvas.","version":"0.1.0","permissions":["activeTab","storage","contextMenus"],"commands":{"capture_page":{"suggested_key":{"default":"Ctrl+Shift+S","mac":"Command+Shift+S"},"description":"Quick capture current tab or selection to Qel"}},"chrome_url_overrides":{"newtab":"newtab.html"},"background":{"service_worker":"background.js"},"action":{"default_title":"Save to Qel","default_popup":"popup.html"}}
+{
+  "manifest_version": 3,
+  "name": "Qel — Knowledge Meets Agency",
+  "description": "Keep pages, selections and images in your private Qel vault.",
+  "version": "0.1.0",
+  "permissions": [
+    "activeTab",
+    "storage",
+    "contextMenus",
+    "tabs",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://qel-api.folabuilds.com/*",
+    "http://localhost/*"
+  ],
+  "commands": {
+    "capture_page": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+S",
+        "mac": "Command+Shift+S"
+      },
+      "description": "Quick capture current tab or selection to Qel"
+    },
+    "wxt:reload-extension": {
+      "description": "Reload the extension during development",
+      "suggested_key": {
+        "default": "Alt+R"
+      }
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Save to Qel",
+    "default_popup": "popup.html"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval' http://localhost:3000; object-src 'self';",
+    "sandbox": "script-src 'self' 'unsafe-inline' 'unsafe-eval' http://localhost:3000; sandbox allow-scripts allow-forms allow-popups allow-modals; child-src 'self';"
+  }
+}

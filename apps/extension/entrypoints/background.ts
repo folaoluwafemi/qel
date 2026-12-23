@@ -1,97 +1,52 @@
+import { capture, NeedsKeyError, type Capture } from "../lib/qel";
+
 export default defineBackground(() => {
-  const API_ENDPOINT = "https://qel-api.folabuilds.workers.dev/api/v1/artifacts";
-
-  // Register context menus upon installation
   chrome.runtime.onInstalled.addListener(() => {
-    chrome.contextMenus.create({
-      id: "qel-save-page",
-      title: "Save page to Qel",
-      contexts: ["page"],
-    });
-
-    chrome.contextMenus.create({
-      id: "qel-save-selection",
-      title: "Save selection to Qel",
-      contexts: ["selection"],
-    });
-
-    chrome.contextMenus.create({
-      id: "qel-save-image",
-      title: "Pin image to Qel",
-      contexts: ["image"],
+    chrome.contextMenus.removeAll(() => {
+      chrome.contextMenus.create({ id: "qel-save-page", title: "Save page to Qel", contexts: ["page"] });
+      chrome.contextMenus.create({ id: "qel-save-link", title: "Save link to Qel", contexts: ["link"] });
+      chrome.contextMenus.create({ id: "qel-save-selection", title: "Save selection to Qel", contexts: ["selection"] });
+      chrome.contextMenus.create({ id: "qel-save-image", title: "Save image to Qel", contexts: ["image"] });
     });
   });
 
-  // Handle Context Menu clicks
-  chrome.contextMenus.onClicked.addListener(async (info, tab) => {
-    let payload: Record<string, any> = {
-      userId: "user_owner",
-      recordedAt: new Date().toISOString(),
-    };
-
-    if (info.menuItemId === "qel-save-selection" && info.selectionText) {
-      payload = {
-        ...payload,
-        modality: "raw_note",
-        title: tab?.title || "Web Selection",
-        rawText: `"${info.selectionText}"\n\nSource: ${tab?.url}`,
-        sourceUrl: tab?.url,
-        autoTags: ["browser-selection"],
-      };
-    } else if (info.menuItemId === "qel-save-image" && info.srcUrl) {
-      payload = {
-        ...payload,
-        modality: "visual_pin",
-        title: tab?.title || "Web Image Pin",
-        r2MediaUrl: info.srcUrl,
-        sourceUrl: tab?.url,
-        autoTags: ["browser-pin"],
-      };
-    } else {
-      payload = {
-        ...payload,
-        modality: "web_clipping",
-        title: tab?.title || "Web Bookmark",
-        sourceUrl: tab?.url,
-        autoTags: ["web-bookmark"],
-      };
-    }
-
-    try {
-      await fetch(API_ENDPOINT, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-    } catch (err) {
-      console.error("Failed to save artifact to Qel API:", err);
+  chrome.contextMenus.onClicked.addListener((info, tab) => {
+    const page = { page_url: tab?.url, page_title: tab?.title };
+    switch (info.menuItemId) {
+      case "qel-save-selection":
+        if (info.selectionText) void save({ modality: "note", title: tab?.title, raw_text: info.selectionText, source_url: tab?.url }, tab?.id);
+        return;
+      case "qel-save-image":
+        if (info.srcUrl) void save({ modality: "image", title: tab?.title, source_url: info.srcUrl, metadata: page }, tab?.id);
+        return;
+      case "qel-save-link":
+        if (info.linkUrl) void save({ source_url: info.linkUrl, metadata: page }, tab?.id);
+        return;
+      default:
+        if (tab?.url) void save({ title: tab.title, source_url: tab.url }, tab.id);
     }
   });
 
-  // Handle Global Keyboard Shortcut (Cmd/Ctrl + Shift + S)
   chrome.commands.onCommand.addListener(async (command) => {
-    if (command === "capture_page") {
-      const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
-      if (!activeTab || !activeTab.url) return;
-
-      const payload = {
-        userId: "user_owner",
-        recordedAt: new Date().toISOString(),
-        modality: "web_clipping",
-        title: activeTab.title || "Quick Web Bookmark",
-        sourceUrl: activeTab.url,
-        autoTags: ["omni-captured"],
-      };
-
-      try {
-        await fetch(API_ENDPOINT, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        });
-      } catch (err) {
-        console.error("Omni-capture failed:", err);
-      }
-    }
+    if (command !== "capture_page") return;
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (tab?.url) void save({ title: tab.title, source_url: tab.url }, tab.id);
   });
 });
+
+/** Shows the outcome on the toolbar icon, because these saves have no other UI. */
+async function save(item: Capture, tabId?: number) {
+  try {
+    await capture(item);
+    await badge("✓", "#171614", tabId);
+  } catch (err) {
+    console.error("Qel save failed:", err);
+    await badge(err instanceof NeedsKeyError ? "key" : "!", "#c23a00", tabId);
+  }
+}
+
+async function badge(text: string, color: string, tabId?: number) {
+  await chrome.action.setBadgeBackgroundColor({ color, tabId });
+  await chrome.action.setBadgeText({ text, tabId });
+  setTimeout(() => void chrome.action.setBadgeText({ text: "", tabId }).catch(() => {}), 4000);
+}

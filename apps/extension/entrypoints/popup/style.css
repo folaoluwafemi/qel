@@ -1,12 +1,13 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
-
-body {
-  width: 340px;
-  margin: 0;
-  padding: 0;
-  font-family: Geist, Inter, sans-serif;
-  background-color: #111318;
-  color: #fcfdff;
-}
+body { width: 320px; margin: 0; background: #f7f5f0; color: #171614; font: 15px/1.5 Geist, Inter, system-ui, sans-serif; }
+.qel-popup { display: grid; gap: 12px; padding: 18px; min-height: 40px; }
+.qel-popup h1 { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.qel-popup p { margin: 0; color: #6e6a63; }
+.qel-popup .error { color: #c23a00; }
+.qel-popup input, .qel-popup textarea { box-sizing: border-box; width: 100%; padding: 11px 14px; border: 1px solid rgba(23, 22, 20, 0.18); border-radius: 14px; background: #fdfcf9; color: inherit; font: inherit; resize: none; }
+.qel-popup input:focus, .qel-popup textarea:focus { outline: none; border-color: #171614; }
+.qel-popup ::placeholder { color: #6e6a63; }
+.qel-popup .primary { min-height: 44px; border: 0; border-radius: 999px; background: #ff4d00; color: #171614; font: inherit; font-weight: 600; cursor: pointer; }
+.qel-popup .primary:hover:not(:disabled) { background: #ff6a29; }
+.qel-popup .primary:disabled { opacity: 0.5; cursor: default; }
+.qel-popup :focus-visible { outline: 2px solid #ff4d00; outline-offset: 2px; }
+.qel-popup a { justify-self: center; color: #6e6a63; font-size: 14px; }
